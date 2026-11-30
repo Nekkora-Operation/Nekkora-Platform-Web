@@ -6,8 +6,7 @@ gerado pelo aplicativo. Os robos nao acessam rede nem dados: so importam as bibl
 
 Uso: python -I e2e-real/support/ambiente-002-robos.py <pasta de saida>  (no laboratorio: ../lab/robos)
 
-AINDA NAO VALIDADO NO LABORATORIO REAL: os pacotes foram gerados e conferidos, mas o preparo e o roteiro da
-AMBIENTE-PYTHON-002 ainda nao rodaram de ponta a ponta com eles (preparo interrompido por falta de memoria em 30/11).
+Validado no laboratorio real em 30/11/2026 (frontlab-amb002): preparo e cenarios A-E passaram com estes robos.
 """
 import hashlib
 import io

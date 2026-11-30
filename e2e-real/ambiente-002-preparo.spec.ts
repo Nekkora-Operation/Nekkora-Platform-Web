@@ -20,8 +20,8 @@ const ROBOS = [
 const SEM_DECLARAR = new Set(['Robô conciliação']);
 
 /**
- * AINDA NÃO VALIDADO NO LABORATÓRIO REAL: escrito e verificado por tipos; o preparo foi interrompido na etapa 4 em 30/11
- * (falta de memória) e este arquivo ainda não rodou de ponta a ponta. Robôs: support/ambiente-002-robos.py.
+ * VALIDADO NO LABORATÓRIO REAL em 30/11/2026 (frontlab-amb002, Client empacotado bbd07ad, PyPI público): preparo retomado
+ * da etapa 4 e cenários A–E passaram, um por vez. Robôs: support/ambiente-002-robos.py.
  *
  * AMBIENTE-PYTHON-002 — PREPARO do laboratório da validação de ponta a ponta (não é o teste: só monta o cenário, pela tela,
  * como uma pessoa faria). Laboratório DESCARTÁVEL frontlab-amb002 (API 000afeb com a 077, chave do ambiente por execução

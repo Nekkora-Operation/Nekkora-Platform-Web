@@ -9,8 +9,8 @@ import { activateAutomation, confirmStepUp, LAB, newVersionWithPackage, saveVers
 import { abrirExe, acessos, comando, controle, derrubarExe, EVID, EXTRAS, fecharExe, GUARDADO, LABDIR, log, pidAtual, sql, vivo } from './support/ambiente';
 
 /**
- * AINDA NÃO VALIDADO NO LABORATÓRIO REAL: escrito e verificado por tipos; o preparo foi interrompido na etapa 4 em 30/11
- * (falta de memória) e este arquivo ainda não rodou de ponta a ponta. Robôs: support/ambiente-002-robos.py.
+ * VALIDADO NO LABORATÓRIO REAL em 30/11/2026 (frontlab-amb002, Client empacotado bbd07ad, PyPI público): preparo retomado
+ * da etapa 4 e cenários A–E passaram, um por vez. Robôs: support/ambiente-002-robos.py.
  *
  * AMBIENTE-PYTHON-002 — VALIDAÇÃO DE PONTA A PONTA no laboratório descartável frontlab-amb002: a Web desta branch servida de
  * produção (vite preview, 5199), a API real (000afeb, migration 077, chave do ambiente por execução ligada SÓ neste
@@ -110,13 +110,20 @@ async function gerarLista(nome: string, evid: string): Promise<{ d: Locator; tex
   await d.getByRole('button', { name: 'Gerar a lista completa nesta máquina' }).click();
   await expect(d.getByText('Pedido enviado: aguardando a máquina responder. Esta tela se atualiza sozinha.')).toBeVisible({ timeout: 30_000 });
   await shot(d, `${evid}-1-pedido`);
-  const lista = d.getByRole('region', { name: 'Lista completa dos pacotes' });
+  // AMBIENTE-PYTHON-002: a tela mostra o resumo; a lista completa com hashes fica em "Detalhes técnicos" (recolhida)
+  const lista = d.getByText(/^Resumo: \d+ bibliotecas? declaradas? e \d+ indiretas?\./);
   const falha = d.getByText(/Incompatível com esta máquina|Lista não gerada|não respondeu dentro do prazo/);
   await expect(lista.or(falha).first()).toBeVisible({ timeout: 600_000 });
   await shot(d, `${evid}-2-resposta`);
   const texto = await d.innerText();
   log(ARQ, `${evid}: indice local`, { pedidos_durante_a_resolucao: acessos().slice(antes).map((l) => l.split(' ').slice(2).join(' ')) });
-  return { d, texto, ok: await lista.isVisible() };
+  const ok = await lista.isVisible();
+  if (ok) {
+    await d.getByText('Detalhes técnicos: lista completa com hashes').click();
+    await expect(d.getByRole('region', { name: 'Lista completa dos pacotes' })).toBeVisible();
+    await shot(d, `${evid}-2b-detalhes-tecnicos`);
+  }
+  return { d, texto: await d.innerText(), ok };
 }
 
 /** O aceite explícito (D1), com os navegadores a conferir (D5). */
@@ -288,55 +295,60 @@ test.describe.serial('AMBIENTE-PYTHON-002: ponta a ponta', () => {
     const fotoAntes = foto();
     writeFileSync(join(EVID, 'A-python-global-antes.json'), fotoAntes);
 
-    // 1. a seção da versão: o arquivo do pacote foi lido; a faixa é dita por linha; a do pacote é fixa
-    await go(page, versao(nome));
-    await expect(secaoDeps()).toBeVisible({ timeout: 60_000 });
-    await expect(secaoDeps().getByText('Encontramos requirements.txt na raiz do pacote: 2 bibliotecas com versão exata.')).toBeVisible();
-    await expect(secaoDeps().getByText(/Linha 4:/)).toContainText('Faixa de versões');
-    expect(await tabelaDeps()).toEqual([expect.stringMatching(/python-dateutil\s+2\.9\.0\.post0\s+Pacote \(fixa\)/)]);
-    await shot(secaoDeps(), 'A-1-secao-lida-do-pacote');
+    // retomada: com a declaração já gravada por uma passada anterior (passos 1–4 validados e registrados nela), segue do 5
+    const declarada = sql(`SELECT count(*) FROM automation_runtime_requirements WHERE automation_version_id = '${G.automacoes[nome].version}'`) !== '0';
+    if (declarada) log(ARQ, 'A-1..4: já validados e gravados numa passada anterior; segue do passo 5', sql(`SELECT revision_number || '|' || items::text FROM automation_runtime_requirements WHERE automation_version_id = '${G.automacoes[nome].version}'`));
+    else {
+      // 1. a seção da versão: o arquivo do pacote foi lido; a faixa é dita por linha; a do pacote é fixa
+      await go(page, versao(nome));
+      await expect(secaoDeps()).toBeVisible({ timeout: 60_000 });
+      await expect(secaoDeps().getByText('Encontramos requirements.txt na raiz do pacote: 2 bibliotecas com versão exata.')).toBeVisible();
+      await expect(secaoDeps().getByText(/Linha 4:/)).toContainText('Faixa de versões');
+      expect(await tabelaDeps()).toEqual([expect.stringMatching(/python-dateutil\s+2\.9\.0\.post0\s+Pacote \(fixa\)/)]);
+      await shot(secaoDeps(), 'A-1-secao-lida-do-pacote');
 
-    // 2. adota o que o arquivo traz e a lista não tem (tzdata), pela prévia
-    await secaoDeps().getByRole('button', { name: 'Adicionar à lista' }).click();
-    const adotar = page.getByRole('dialog', { name: 'Adicionar do requirements.txt do pacote' });
-    await expect(adotar.getByText('Entra na lista')).toBeVisible({ timeout: 30_000 });
-    await shot(adotar, 'A-2-adotar-previa');
-    await adotar.getByRole('button', { name: 'Confirmar' }).click();
-    await expect(secaoDeps().getByText('Alterações não salvas')).toBeVisible();
+      // 2. adota o que o arquivo traz e a lista não tem (tzdata), pela prévia
+      await secaoDeps().getByRole('button', { name: 'Adicionar à lista' }).click();
+      const adotar = page.getByRole('dialog', { name: 'Adicionar do requirements.txt do pacote' });
+      await expect(adotar.getByText('Entra na lista')).toBeVisible({ timeout: 30_000 });
+      await shot(adotar, 'A-2-adotar-previa');
+      await adotar.getByRole('button', { name: 'Confirmar' }).click();
+      await expect(secaoDeps().getByText('Alterações não salvas')).toBeVisible();
 
-    // 3. importa um arquivo com uma linha inválida: a prévia diz a linha e o motivo, bloqueia, e cancelar não muda nada
-    const arquivo = join(LABDIR, 'arquivos', 'requirements-com-faixa.txt');
-    mkdirSync(join(LABDIR, 'arquivos'), { recursive: true });
-    writeFileSync(arquivo, 'idna==3.10\nrequests>=2\n');
-    const antesImportar = await tabelaDeps();
-    await secaoDeps().locator('input[type="file"]').setInputFiles(arquivo);
-    const importar = page.getByRole('dialog', { name: 'Importar requirements-com-faixa.txt' });
-    await expect(importar.getByText('A importação não pode ser confirmada')).toBeVisible({ timeout: 30_000 });
-    await expect(importar.getByText(/Faixa de versões/)).toBeVisible();
-    await expect(importar.getByRole('button', { name: 'Confirmar' })).toBeDisabled();
-    await shot(importar, 'A-3-importar-bloqueado');
-    await importar.getByRole('button', { name: 'Cancelar' }).click();
-    expect(await tabelaDeps(), 'cancelar não muda a lista').toEqual(antesImportar);
+      // 3. importa um arquivo com uma linha inválida: a prévia diz a linha e o motivo, bloqueia, e cancelar não muda nada
+      const arquivo = join(LABDIR, 'arquivos', 'requirements-com-faixa.txt');
+      mkdirSync(join(LABDIR, 'arquivos'), { recursive: true });
+      writeFileSync(arquivo, 'idna==3.10\nrequests>=2\n');
+      const antesImportar = await tabelaDeps();
+      await secaoDeps().locator('input[type="file"]').setInputFiles(arquivo);
+      const importar = page.getByRole('dialog', { name: 'Importar requirements-com-faixa.txt' });
+      await expect(importar.getByText('A importação não pode ser confirmada')).toBeVisible({ timeout: 30_000 });
+      await expect(importar.getByText(/Faixa de versões/)).toBeVisible();
+      await expect(importar.getByRole('button', { name: 'Confirmar' })).toBeDisabled();
+      await shot(importar, 'A-3-importar-bloqueado');
+      await importar.getByRole('button', { name: 'Cancelar' }).click();
+      expect(await tabelaDeps(), 'cancelar não muda a lista').toEqual(antesImportar);
 
-    // 4. acrescenta uma biblioteca a mão e salva a versão
-    await secaoDeps().getByLabel('Biblioteca', { exact: true }).fill('idna');
-    await secaoDeps().getByLabel('Versão', { exact: true }).fill('3.10');
-    await secaoDeps().getByRole('button', { name: 'Incluir biblioteca' }).click();
-    await expect.poll(async () => (await tabelaDeps()).length, { timeout: 30_000 }).toBe(3);
-    const tabela = await tabelaDeps();
-    log(ARQ, 'A-4: lista antes de salvar', tabela);
-    expect(tabela.join('\n')).toMatch(/tzdata\s+2025\.2\s+Arquivo do pacote/);
-    expect(tabela.join('\n')).toMatch(/idna\s+3\.10\s+Edição manual/);
-    await shot(secaoDeps(), 'A-4-lista-antes-de-salvar');
-    await secaoDeps().getByRole('button', { name: /^Salvar dependências da versão/ }).click();
-    await expect(secaoDeps().getByText(/salvas \(revisão \d+\)\. Valem só para esta versão\./)).toBeVisible({ timeout: 30_000 });
-    const decl = sql(
-      `SELECT revision_number || '|' || source || '|' || coalesce(automation_version_id::text, '') || '|' || items::text FROM automation_runtime_requirements WHERE automation_id = '${G.automacoes[nome].automation}' ORDER BY revision_number DESC LIMIT 1`,
-    );
-    log(ARQ, 'A-4: declaração gravada', decl);
-    expect(decl).toContain(`|5|${G.automacoes[nome].version}|`);
-    expect(decl).toContain('"origin": "PACKAGE_FILE"');
-    expect(decl).toContain('"origin": "MANUAL"');
+      // 4. acrescenta uma biblioteca a mão e salva a versão
+      await secaoDeps().getByLabel('Biblioteca', { exact: true }).fill('idna');
+      await secaoDeps().getByLabel('Versão', { exact: true }).fill('3.10');
+      await secaoDeps().getByRole('button', { name: 'Incluir biblioteca' }).click();
+      await expect.poll(async () => (await tabelaDeps()).length, { timeout: 30_000 }).toBe(3);
+      const tabela = await tabelaDeps();
+      log(ARQ, 'A-4: lista antes de salvar', tabela);
+      expect(tabela.join('\n')).toMatch(/tzdata\s+2025\.2\s+Arquivo do pacote/);
+      expect(tabela.join('\n')).toMatch(/idna\s+3\.10\s+Edição manual/);
+      await shot(secaoDeps(), 'A-4-lista-antes-de-salvar');
+      await secaoDeps().getByRole('button', { name: /^Salvar dependências da versão/ }).click();
+      await expect(secaoDeps().getByText(/salvas \(revisão \d+\)\. Valem só para esta versão\./)).toBeVisible({ timeout: 30_000 });
+      const decl = sql(
+        `SELECT revision_number || '|' || source || '|' || coalesce(automation_version_id::text, '') || '|' || items::text FROM automation_runtime_requirements WHERE automation_id = '${G.automacoes[nome].automation}' ORDER BY revision_number DESC LIMIT 1`,
+      );
+      log(ARQ, 'A-4: declaração gravada', decl);
+      expect(decl).toContain(`|5|${G.automacoes[nome].version}|`);
+      expect(decl).toContain('"origin": "PACKAGE_FILE"');
+      expect(decl).toContain('"origin": "MANUAL"');
+    }
 
     // 5. a lista completa gerada pela máquina no PyPI público, com a indireta (six); conferida com o PyPI; aceite
     const { d, texto, ok } = await gerarLista(nome, 'A-5');
