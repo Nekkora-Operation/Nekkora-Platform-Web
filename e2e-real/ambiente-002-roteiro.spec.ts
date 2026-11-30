@@ -228,7 +228,7 @@ async function acompanhar(x: string, evid: string, limite = 900_000, durante?: (
 /** A etapa "Enviando resultados" do cartão mais recente da seção, como texto (sem recarregar: o cartão se atualiza sozinho). */
 async function envioNoCartao(): Promise<string> {
   const c = secao().getByRole('article').or(secao().locator('[aria-label^="Solicitação de "]')).first();
-  const li = c.getByRole('listitem').filter({ hasText: 'Enviando resultados' });
+  const li = c.getByRole('list', { name: /^Etapas da tentativa/ }).getByRole('listitem').filter({ hasText: 'Enviando resultados' });
   return (await li.count()) > 0 ? (await li.first().innerText()).replace(/\s+/g, ' ').trim() : '';
 }
 
@@ -419,7 +419,7 @@ test.describe.serial('AMBIENTE-PYTHON-002: ponta a ponta', () => {
       log(ARQ, `${evid}: título`, titulo);
       if (evid === 'B-versao') {
         // as versões do índice: as MAIS RECENTES, pela ordem das versões, e só como informação
-        const versoes = /Versões mais recentes no índice, só para informação \(a versão declarada não é trocada\): ([^.]+(?:\.[0-9a-z]+)*)/.exec(texto);
+        const versoes = /Versões mais recentes no índice, só para informação \(a versão declarada não é trocada\): (.+?) e outras mais antigas\./.exec(texto);
         expect(versoes, texto).not.toBeNull();
         log(ARQ, 'B-versao: versões mostradas', versoes![1]);
         expect(versoes![1]).toMatch(/^2\.\d+/);
