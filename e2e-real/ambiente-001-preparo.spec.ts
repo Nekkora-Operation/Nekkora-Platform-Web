@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 // @ts-expect-error módulo .mjs da ferramenta do laboratório (sem tipos)
 import { compose } from '../tools/lab/lab.mjs';
-import { activateAutomation, confirmStepUp, LAB, newVersionWithPackage, signUpAndEnroll, type Person } from './support/lab';
+import { activateAutomation, confirmStepUp, LAB, newVersionWithPackage, saveVersionDependencies, signUpAndEnroll, type Person } from './support/lab';
 import { comando, EXTRAS, GUARDADO, LABDIR, ROBOS, sql } from './support/ambiente';
 
 /**
@@ -146,12 +146,9 @@ test('AMBIENTE-PYTHON-001: preparo do laboratório', async ({ browser }) => {
     await settle(anaPage);
     const id = /versoes\/([0-9a-f-]{36})/.exec(url)![1];
     await expect.poll(() => sql(`SELECT status FROM automation_versions WHERE automation_version_id = '${id}'`), { timeout: 60_000 }).toBe('2');
+    // AMBIENTE-PYTHON-002: só as do pacote, salvas na versão (a página está na versão recém-publicada)
+    await saveVersionDependencies(anaPage);
     await go(anaPage, automationUrl);
-    const deps = anaPage.locator('section').filter({ has: anaPage.getByRole('heading', { name: 'Dependências de execução' }) });
-    await deps.getByRole('button', { name: /Declarar dependências|Declarar de novo/ }).click();
-    await deps.getByRole('radio', { name: /Só as do pacote/ }).check();
-    await deps.getByRole('button', { name: 'Declarar', exact: true }).click();
-    await expect(deps.getByText(/Dependências declaradas \(revisão \d+\)/)).toBeVisible({ timeout: 30_000 });
     automacoes[r.nome] = { automation: /automacoes\/([0-9a-f-]{36})/.exec(automationUrl)![1], version: id };
   }
 

@@ -6,7 +6,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 // @ts-expect-error módulo .mjs da ferramenta do laboratório (sem tipos)
 import { compose } from '../tools/lab/lab.mjs';
 import { Authenticator } from '../mock/totp';
-import { activateAutomation, confirmStepUp, LAB, signInWithTotp, signUpAndEnroll, waitToken, type Person } from './support/lab';
+import { activateAutomation, confirmStepUp, LAB, saveVersionDependencies, signInWithTotp, signUpAndEnroll, waitToken, type Person } from './support/lab';
 
 /**
  * PLATFORM-FLUXO-002 — ACOMPANHAMENTO UNIFICADO contra a API REAL do laboratório descartável, com a Web de produção e as
@@ -451,13 +451,9 @@ test('1. preparo: organização por licença, máquinas reais (Agent Client e Ag
     log('4_ativacao', sql(`SELECT string_agg(a.name || '=licenca ' || l.license_number, ', ' ORDER BY a.name) FROM organization_license_assignments g JOIN organization_licenses l ON l.license_id = g.license_id JOIN automations a ON a.automation_id = g.automation_id WHERE g.organization_id = '${org}' AND g.released_at IS NULL`));
 
     // ------------------------------------------------ REMOTA (Agent Client): Python, dependências, aceite na confirmação, registros e resultado
-    await go(anaPage, `/o/${org}/automacoes/${automacoes[A_REMOTA]}`);
-    const deps = anaPage.locator('section').filter({ has: anaPage.getByRole('heading', { name: 'Dependências de execução' }) });
-    await deps.getByRole('button', { name: /Declarar dependências|Declarar de novo/ }).click();
-    await deps.getByRole('radio', { name: /Só as do pacote/ }).check();
-    await deps.getByRole('button', { name: 'Declarar', exact: true }).click();
-    await expect(deps.getByText(/Dependências declaradas \(revisão \d+\)/)).toBeVisible({ timeout: 30_000 });
     const versaoRemota = `/o/${org}/versoes/${versoes[A_REMOTA]}`;
+    await go(anaPage, versaoRemota);
+    await saveVersionDependencies(anaPage);
     const secao = anaPage.locator('section').filter({ has: anaPage.getByRole('heading', { name: 'Execução remota', exact: true }) });
     const linha = () => secao.getByRole('row').filter({ hasText: PC_CLIENT });
     await go(anaPage, versaoRemota);

@@ -5,7 +5,7 @@ import { expect, test, type Browser, type Locator, type Page } from '@playwright
 // @ts-expect-error módulo .mjs da ferramenta do laboratório (sem tipos)
 import { compose } from '../tools/lab/lab.mjs';
 import { Authenticator } from '../mock/totp';
-import { activateAutomation, confirmStepUp, LAB, newVersionWithPackage, signInWithTotp, type Person } from './support/lab';
+import { activateAutomation, confirmStepUp, LAB, newVersionWithPackage, saveVersionDependencies, signInWithTotp, type Person } from './support/lab';
 import { abrirExe, acessos, comando, controle, derrubarExe, EVID, EXTRAS, fecharExe, GUARDADO, LABDIR, log, pidAtual, sql, vivo } from './support/ambiente';
 
 /**
@@ -326,15 +326,9 @@ test.describe.serial('AMBIENTE-PYTHON-001: ponta a ponta', () => {
     const a = G.automacoes[nome].automation;
     // a lista declarada muda (mais um pacote): o aceite deixa de valer e a solicitação MANAGED é recusada até novo aceite
     log(ARQ, '2b: revisão declarada antes', sql(`SELECT max(revision_number) FROM automation_runtime_requirements WHERE automation_id = '${a}'`));
-    await go(page, `/o/${G.oficina}/automacoes/${a}`);
-    const deps = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Dependências de execução' }) });
-    await deps.getByRole('button', { name: /Declarar dependências|Declarar de novo/ }).click();
-    await deps.getByRole('radio', { name: /Lista digitada/ }).check();
-    await deps.getByLabel('Lista de dependências').fill('typing_extensions==4.16.0');
-    await deps.getByRole('button', { name: 'Conferir o texto' }).click();
-    await expect(deps.getByRole('button', { name: 'Declarar', exact: true })).toBeEnabled({ timeout: 30_000 });
-    await deps.getByRole('button', { name: 'Declarar', exact: true }).click();
-    await expect(deps.getByText(/Dependências declaradas \(revisão \d+\)/)).toBeVisible({ timeout: 30_000 });
+    // AMBIENTE-PYTHON-002: a biblioteca é incluída e salva na versão
+    await go(page, versao(nome));
+    await saveVersionDependencies(page, { name: 'typing_extensions', version: '4.16.0' });
     await go(page, versao(nome));
     await shot(secao(), '2-mudou-a-lista-maquina');
     const linhaTexto = await linha().innerText();

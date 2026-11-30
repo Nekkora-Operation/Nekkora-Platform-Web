@@ -552,7 +552,10 @@ export function RemoteExecutions({
       header: 'Para solicitar',
       render: (c) =>
         c.requestable ? (
-          <Badge tone="success">Pode solicitar</Badge>
+          <Badge tone="success">
+            {/* AMBIENTE-PYTHON-002: sem aceite vigente, a máquina está pronta só para o Python preparado */}
+            {managedOn && c.managedEnvironment?.compatible && !offersManaged(c) ? 'Pode solicitar com o Python preparado' : 'Pode solicitar'}
+          </Badge>
         ) : (
           <Stack gap={2}>
             <span>

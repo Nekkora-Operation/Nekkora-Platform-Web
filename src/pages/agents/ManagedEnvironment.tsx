@@ -42,7 +42,7 @@ export const MANAGED = {
   OPEN: 'Ambiente por execução…',
   BACK: 'Voltar ao Python preparado',
   EXPLAIN:
-    'A cada execução, a máquina cria um ambiente Python temporário a partir da instalação do Python escolhida, instala nele as dependências abaixo e o apaga no fim. Nada é instalado no Python da máquina.',
+    'A cada execução, a máquina cria um ambiente Python temporário a partir da instalação do Python escolhida e instala nele as bibliotecas abaixo. O Python da máquina não é alterado. O ambiente temporário é apagado depois que a Platform confirma o resultado da execução.',
   ORIGIN: 'Só pacotes já compilados (wheels) do PyPI público (pypi.org). Outros índices, endereços, Git e caminhos locais não são usados.',
   NOT_COMPATIBLE:
     'O aplicativo desta máquina não oferece o ambiente por execução. Ela continua executando com o Python preparado, como hoje.',
@@ -66,6 +66,11 @@ export const MANAGED = {
   BROWSERS_LEGEND: 'Navegadores do Playwright que a máquina deve ter',
   BROWSERS_REQUIRED: 'Escolha ao menos um navegador.',
   CONFIRM: 'Autorizar o ambiente por execução',
+  KEEPS_ACCEPTANCE: (when: string) =>
+    `O aceite de ${when} continua valendo: as execuções no ambiente por execução seguem com a lista aceita. Só uma mudança nas dependências desta versão ou no Python escolhido pede um aceite novo.`,
+  NOTHING_AUTHORIZED: 'Nada foi autorizado.',
+  TECHNICAL: 'Detalhes técnicos: lista completa com hashes',
+  GLOBAL_UNTOUCHED: 'As bibliotecas são instaladas num ambiente temporário desta execução; o Python da máquina não é alterado.',
   ACK: (n: number, version: string, machine: string) =>
     `Autorizo instalar estes ${n} pacotes, a cada execução da ${version} na máquina ${machine}, num ambiente temporário.`,
   DONE: 'Ambiente por execução aceito. Ao solicitar, escolha "Ambiente por execução (aceito)": o Python preparado continua sendo o padrão.',
@@ -87,11 +92,11 @@ export const STALE_REASON: Record<string, string> = {
 export const RESOLUTION_PHASE: Record<string, (python: string) => string> = {
   NO_COMPATIBLE_WHEEL: (py) => `não há pacote compilado (wheel) compatível com Python ${py} nesta máquina`,
   RESOLUTION_CONFLICT: () => 'as dependências pedem versões incompatíveis entre si',
-  NOT_FOUND: () => 'a versão pedida não existe no PyPI público',
+  NOT_FOUND: () => 'o projeto ou a versão pedida não existe no PyPI público (o resumo da máquina diz qual)',
   INDEX_UNREACHABLE: () => 'a máquina não conseguiu acessar o PyPI público (rede, proxy ou firewall)',
   PIP_UNAVAILABLE: () => 'o pip deste Python não está disponível ou é anterior à versão 22.2',
   TIMEOUT: () => 'a máquina não terminou de calcular a lista dentro do tempo limite',
-  OTHER: () => 'a máquina informou outro erro (veja o resumo)',
+  OTHER: () => 'não foi possível determinar a causa com o que a máquina viu (veja o resumo)',
 };
 
 /** Fases de falha do preparo (§1), em palavras. */
@@ -296,6 +301,11 @@ export function ManagedEnvironmentDialog({
       onUnauthenticated={onUnauthenticated}
     >
       <Stack gap={3}>
+        <Text>
+          <strong>Versão: </strong>
+          {versionLabel} · <strong>Máquina: </strong>
+          {candidate.agentName}
+        </Text>
         <Text>{MANAGED.EXPLAIN}</Text>
         <Text variant="body-sm" color="secondary">
           {MANAGED.ORIGIN}
@@ -392,7 +402,13 @@ export function ManagedEnvironmentDialog({
               {r?.state === 'ANSWERED' && (r.outcome === 'INCOMPATIBLE' || r.outcome === 'NOT_RESOLVED') && (
                 <Alert tone="danger" title={r.outcome === 'INCOMPATIBLE' ? 'Incompatível com esta máquina' : 'Lista não gerada'}>
                   {resolutionFailureText(r.failure, r.pythonVersion ?? env.basePython?.pythonVersion)}
-                  {r.failure?.summary ? ` Resumo da máquina: ${r.failure.summary}` : ''} Nada foi autorizado.
+                  {r.failure?.summary ? ` Resumo da máquina: ${r.failure.summary}` : ''}
+                  {env.authorization?.status === 'CURRENT' ? '' : ` ${MANAGED.NOTHING_AUTHORIZED}`}
+                </Alert>
+              )}
+              {r?.state === 'ANSWERED' && r.outcome !== 'RESOLVED' && env.authorization?.status === 'CURRENT' && (
+                <Alert tone="info" title="O aceite anterior continua valendo">
+                  {MANAGED.KEEPS_ACCEPTANCE(env.authorization.grantedAt ? new Date(env.authorization.grantedAt).toLocaleString('pt-BR') : 'antes')}
                 </Alert>
               )}
               {r && r.state !== 'PENDING' && !r.current && <Alert tone="warning">{MANAGED.NOT_CURRENT}</Alert>}
@@ -400,6 +416,21 @@ export function ManagedEnvironmentDialog({
 
             {lock && (
               <Stack gap={2}>
+                <Text>
+                  {(() => {
+                    const direct = lock.filter((i) => declared.has(normalizeName(i.name))).length;
+                    return `Resumo: ${direct} ${direct === 1 ? 'biblioteca declarada' : 'bibliotecas declaradas'} e ${lock.length - direct} ${
+                      lock.length - direct === 1 ? 'indireta' : 'indiretas'
+                    }. ${MANAGED.GLOBAL_UNTOUCHED}`;
+                  })()}
+                </Text>
+                {env.authorization?.status === 'STALE' && env.authorization.diff && (
+                  <Text variant="body-sm" color="secondary">
+                    Mudanças desde o aceite anterior: veja o aviso acima.
+                  </Text>
+                )}
+                <details className="pw-managed__technical">
+                  <summary>{MANAGED.TECHNICAL}</summary>
                 <Text>
                   <strong>{`Lista completa: ${lock.length} ${lock.length === 1 ? 'pacote' : 'pacotes'}`}</strong>
                   {r?.pythonVersion ? ` · Python ${r.pythonVersion}` : ''}
@@ -420,6 +451,7 @@ export function ManagedEnvironmentDialog({
                     caption={`Lista completa gerada pela máquina: ${lock.length} pacotes, com as dependências declaradas e as indiretas.`}
                   />
                 </div>
+                </details>
               </Stack>
             )}
 
@@ -577,7 +609,7 @@ export function EnvironmentModeChoice({ value, onChange }: { value: EnvironmentM
 
 export type StepStatus = 'done' | 'current' | 'failed' | 'stopped' | 'pending' | 'skipped';
 export interface ManagedStep {
-  key: 'env' | 'deps' | 'run' | 'deliver';
+  key: 'wait' | 'env' | 'deps' | 'run' | 'deliver';
   title: string;
   status: StepStatus;
   at: string | null;
@@ -604,7 +636,10 @@ const TERMINAL = ['SUCCEEDED', 'FAILED', 'CANCELLED', 'TIMED_OUT', 'REFUSED', 'E
  *
  * Tentativa terminada sem alcançar uma etapa: "não executada"; alcançada e não concluída, sem falha do preparo: "interrompida".
  */
-export function deriveManagedSteps(a: Pick<RemoteAttempt, 'state' | 'startedAt' | 'endedAt' | 'refusalReason' | 'environment'>, delivery: Delivery = 'unknown'): ManagedStep[] {
+export function deriveManagedSteps(
+  a: Pick<RemoteAttempt, 'state' | 'startedAt' | 'endedAt' | 'refusalReason' | 'environment'> & { receivedAt?: string | null },
+  delivery: Delivery = 'unknown',
+): ManagedStep[] {
   const env = a.environment ?? null;
   const at = (s: 'ENV_CREATING' | 'DEPS_INSTALLING') => env?.stages.find((x) => x.stage === s)?.at ?? null;
   const creating = at('ENV_CREATING');
@@ -624,7 +659,15 @@ export function deriveManagedSteps(a: Pick<RemoteAttempt, 'state' | 'startedAt' 
   };
   const envDone = !!installing || ready || started;
   const depsDone = ready || started;
+  const received = !!a.receivedAt || !!creating || started;
   return [
+    {
+      key: 'wait',
+      title: 'Aguardando a máquina',
+      status: received ? 'done' : terminal ? 'stopped' : 'current',
+      at: null,
+      durationMs: null,
+    },
     { key: 'env', title: 'Preparando ambiente', status: status('env', !!creating, envDone), at: creating, durationMs: report?.createMs ?? null },
     { key: 'deps', title: 'Instalando dependências', status: status('deps', !!installing, depsDone), at: installing, durationMs: report?.installMs ?? null },
     { key: 'run', title: 'Executando', status: status('run', started, started && terminal), at: a.startedAt, durationMs: null },
