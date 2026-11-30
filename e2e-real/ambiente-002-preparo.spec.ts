@@ -109,6 +109,7 @@ test('AMBIENTE-PYTHON-002: preparo do laboratório', async ({ browser }) => {
     expect(sql(`SELECT count(*) FROM organization_license_enforcement WHERE organization_id = '${oficina}'`), 'exigência da etapa 3').toBe('1');
     console.log(`retomada do preparo interrompido: ${oficinaName} (${oficina})`);
     await signInWithTotp(anaPage, ana);
+    expect(await enter(anaPage, oficinaName), 'a organização guardada').toBe(oficina);
   } else {
     ({ nara, ana, orgN, oficina, oficinaName } = await etapas1a3(naraPage, anaPage, guardar));
   }
