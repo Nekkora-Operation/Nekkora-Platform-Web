@@ -31,7 +31,7 @@ import { RemoteResults } from './RemoteResults';
 import './agents.css';
 import { CAPACITY_PENDING_TEXT, LICENSE_EXPIRED_TEXT, LICENSE_REQUIRED_TEXT, reducedValidityText } from '../licenses/texts';
 import {
-  AttemptEnvironment,
+  AttemptEnvironmentCard,
   EnvironmentModeChoice,
   MANAGED,
   MANAGED_REFUSAL,
@@ -669,7 +669,7 @@ export function RemoteExecutions({
         </Text>
       )}
       {/* AMBIENTE-PYTHON-001: etapas e relatório do preparo, só nas tentativas do ambiente por execução */}
-      {a.environment && <AttemptEnvironment org={org} executionId={executionOf(a.attemptId)} attempt={a} />}
+      {a.environment && <AttemptEnvironmentCard org={org} executionId={executionOf(a.attemptId)} attempt={a} canReadLogs={canReadLogs} />}
       {/* registros: de tentativa que iniciou (em andamento ou terminada), só para quem pode ver registros */}
       {canReadLogs && a.startedAt && <RemoteLogs org={org} executionId={executionOf(a.attemptId)} attemptId={a.attemptId} attemptNumber={a.attemptNumber} />}
       {/* resultados: só de tentativa que iniciou e terminou, e só para quem pode ver registros */}

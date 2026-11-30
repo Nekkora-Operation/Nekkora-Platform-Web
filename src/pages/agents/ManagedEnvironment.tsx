@@ -99,6 +99,21 @@ export const RESOLUTION_PHASE: Record<string, (python: string) => string> = {
   OTHER: () => 'não foi possível determinar a causa com o que a máquina viu (veja o resumo)',
 };
 
+/**
+ * O título da falha da lista completa, pela CAUSA que a máquina apresentou (a fase), não só pelo desfecho: versão inexistente
+ * não é "incompatível". Sem causa determinada, "Lista não gerada".
+ */
+export const RESOLUTION_TITLE: Record<string, string> = {
+  NOT_FOUND: 'Versão não encontrada',
+  NO_COMPATIBLE_WHEEL: 'Incompatível com esta máquina',
+  RESOLUTION_CONFLICT: 'Dependências em conflito',
+  INDEX_UNREACHABLE: 'PyPI público inacessível',
+  PIP_UNAVAILABLE: 'pip indisponível neste Python',
+  TIMEOUT: 'Tempo esgotado ao gerar a lista',
+};
+export const resolutionFailureTitle = (failure: ManagedFailure | null | undefined): string =>
+  (failure?.phase && RESOLUTION_TITLE[failure.phase]) || 'Lista não gerada';
+
 /** Fases de falha do preparo (§1), em palavras. */
 export const PREPARE_PHASE: Record<string, (python: string) => string> = {
   VENV: () => 'não foi possível criar o ambiente temporário a partir do Python escolhido',
@@ -400,7 +415,7 @@ export function ManagedEnvironmentDialog({
               </div>
               {r?.state === 'ANSWERED' && r.outcome === 'ENVIRONMENT_GONE' && <Alert tone="warning">{MANAGED.ENVIRONMENT_GONE}</Alert>}
               {r?.state === 'ANSWERED' && (r.outcome === 'INCOMPATIBLE' || r.outcome === 'NOT_RESOLVED') && (
-                <Alert tone="danger" title={r.outcome === 'INCOMPATIBLE' ? 'Incompatível com esta máquina' : 'Lista não gerada'}>
+                <Alert tone="danger" title={resolutionFailureTitle(r.failure)}>
                   {resolutionFailureText(r.failure, r.pythonVersion ?? env.basePython?.pythonVersion)}
                   {r.failure?.summary ? ` Resumo da máquina: ${r.failure.summary}` : ''}
                   {env.authorization?.status === 'CURRENT' ? '' : ` ${MANAGED.NOTHING_AUTHORIZED}`}
@@ -607,7 +622,7 @@ export function EnvironmentModeChoice({ value, onChange }: { value: EnvironmentM
 
 // ===================================================================== tentativa: etapas, relatório e registro do preparo
 
-export type StepStatus = 'done' | 'current' | 'failed' | 'stopped' | 'pending' | 'skipped';
+export type StepStatus = 'done' | 'current' | 'failed' | 'stopped' | 'pending' | 'skipped' | 'unconfirmed';
 export interface ManagedStep {
   key: 'wait' | 'env' | 'deps' | 'run' | 'deliver';
   title: string;
@@ -632,7 +647,9 @@ const TERMINAL = ['SUCCEEDED', 'FAILED', 'CANCELLED', 'TIMED_OUT', 'REFUSED', 'E
  * 3. Executando: alcançada com startedAt; concluída quando a tentativa termina (endedAt), qualquer que seja o desfecho (o
  *    desfecho aparece no estado da tentativa).
  * 4. Enviando resultados: alcançada no término de uma tentativa que iniciou (endedAt); concluída só quando os fechamentos do
- *    envio de registros E de resultados chegaram (`delivery = 'done'`); sem essa informação fica "em andamento".
+ *    envio de registros E de resultados chegaram (`delivery = 'done'`). O fim do processo NÃO conclui a etapa: com arquivos
+ *    ainda não confirmados (`pending`) fica "em andamento"; sem como conferir (`unknown`: sem permissão ou leitura falhou),
+ *    "sem confirmação".
  *
  * Tentativa terminada sem alcançar uma etapa: "não executada"; alcançada e não concluída, sem falha do preparo: "interrompida".
  */
@@ -674,7 +691,7 @@ export function deriveManagedSteps(
     {
       key: 'deliver',
       title: 'Enviando resultados',
-      status: started && terminal ? (delivery === 'done' ? 'done' : 'current') : terminal ? 'skipped' : 'pending',
+      status: started && terminal ? (delivery === 'done' ? 'done' : delivery === 'pending' ? 'current' : 'unconfirmed') : terminal ? 'skipped' : 'pending',
       at: started && terminal ? a.endedAt : null,
       durationMs: null,
     },
@@ -688,6 +705,7 @@ const STEP_LABEL: Record<StepStatus, { label: string; tone: Tone }> = {
   stopped: { label: 'Interrompida', tone: 'warning' },
   pending: { label: 'Aguardando', tone: 'neutral' },
   skipped: { label: 'Não executada', tone: 'neutral' },
+  unconfirmed: { label: 'Sem confirmação', tone: 'neutral' },
 };
 
 export const durationMsText = (ms: number) => (ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`);
@@ -710,7 +728,8 @@ export function ManagedSteps({ attempt, delivery = 'unknown' }: { attempt: Remot
               </>
             ) : null}
             {s.durationMs != null && s.status === 'done' ? ` · ${durationMsText(s.durationMs)}` : ''}
-            {s.key === 'deliver' && s.status === 'current' && delivery === 'unknown' ? ' · a confirmação do envio aparece em Registros e Resultados' : ''}
+            {s.key === 'deliver' && s.status === 'current' ? ' · ainda há registros ou resultados não confirmados pela Platform' : ''}
+            {s.key === 'deliver' && s.status === 'unconfirmed' ? ' · a confirmação do envio aparece em Registros e Resultados, para quem pode vê-los' : ''}
           </Text>
         </li>
       ))}
@@ -842,6 +861,12 @@ export function useDelivery(org: string, executionId: string, attempt: RemoteAtt
     };
   }, [active, org, executionId, attempt.attemptId]);
   return delivery;
+}
+
+/** Cartão da execução (página da versão): as etapas com a entrega conferida pelos fechamentos, como na página da execução. */
+export function AttemptEnvironmentCard({ org, executionId, attempt, canReadLogs }: { org: string; executionId: string; attempt: RemoteAttempt; canReadLogs: boolean }) {
+  const delivery = useDelivery(org, executionId, attempt, canReadLogs);
+  return <AttemptEnvironment org={org} executionId={executionId} attempt={attempt} delivery={delivery} />;
 }
 
 /** Página da execução: o relatório completo, com a entrega conferida pelos fechamentos (só para quem pode ver registros). */

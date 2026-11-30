@@ -385,6 +385,7 @@ describe('AMBIENTE-PYTHON-001: página da versão', () => {
     const s = await open();
     const d = await openManaged(s);
     const alert = await within(d).findByText(/a dependência pandas==2\.2\.3 falhou/);
+    expect(within(d).getByText('Incompatível com esta máquina')).toBeInTheDocument();
     expect(alert).toHaveTextContent('não há pacote compilado (wheel) compatível com Python 3.13.0 nesta máquina');
     expect(alert).toHaveTextContent('No matching distribution found');
     expect(alert).toHaveTextContent('Nada foi autorizado.');
@@ -422,6 +423,8 @@ describe('AMBIENTE-PYTHON-001: página da versão', () => {
     expect(failure).toHaveTextContent('o projeto ou a versão pedida não existe no PyPI público');
     expect(failure).toHaveTextContent('O índice não tem a versão 99.0.0 de requests.');
     expect(failure).not.toHaveTextContent('Nada foi autorizado.');
+    expect(within(d).getByText('Versão não encontrada')).toBeInTheDocument();
+    expect(within(d).queryByText('Incompatível com esta máquina')).toBeNull();
     const keeps = within(d).getByText(/continua valendo: as execuções no ambiente por execução seguem com a lista aceita/);
     expect(keeps.closest('[role="alert"], [role="status"], .nk-alert, div')).not.toBe(failure.closest('div'));
     expect(within(d).getByText('O aceite anterior continua valendo')).toBeInTheDocument();
@@ -440,6 +443,7 @@ describe('AMBIENTE-PYTHON-001: página da versão', () => {
     const failure = await within(d).findByText(/a dependência x==1 falhou/);
     expect(failure).toHaveTextContent('não foi possível determinar a causa');
     expect(failure).toHaveTextContent('Nada foi autorizado.');
+    expect(within(d).getByText('Lista não gerada')).toBeInTheDocument();
   });
 
   it('o Python escolhido é um venv: explica que a base precisa ser uma instalação e não deixa gerar', async () => {
@@ -631,6 +635,43 @@ describe('AMBIENTE-PYTHON-001: detalhe da execução remota', () => {
     expect(await screen.findByText(/Registro do preparo: removido após 30 dias/)).toBeInTheDocument();
   });
 
+  it('AMBIENTE-PYTHON-002: no cartão da versão, "Enviando resultados" segue a entrega CONFIRMADA: com resultados pendentes fica em andamento; fechada, concluída', async () => {
+    executions = [
+      execution(
+        [
+          attempt({
+            state: 'SUCCEEDED',
+            exitCode: 0,
+            receivedAt: '2026-11-10T10:00:06Z',
+            startedAt: '2026-11-10T10:01:00Z',
+            endedAt: '2026-11-10T10:02:00Z',
+            environment: environment({ stages: [{ stage: 'ENV_CREATING', at: '2026-11-10T10:00:07Z' }, { stage: 'DEPS_INSTALLING', at: '2026-11-10T10:00:15Z' }] }),
+          }),
+        ],
+        { environmentMode: 'MANAGED' },
+      ),
+    ];
+    const closedAt = '2026-11-10T10:02:05Z';
+    let entregue = false;
+    api.on('GET', new RegExp(`/attempts/${ATT}/logs(\\?.*)?$`), 'listRemoteAttemptLogs', () => ({
+      status: 200,
+      body: { attemptId: ATT, items: [], total: 0, automationLines: 0, systemLines: 0, nextAfter: null, closure: { lines: 0, droppedLines: 0, closedAt }, retentionLoss: null, expiration: null },
+    }));
+    api.on('GET', new RegExp(`/attempts/${ATT}/results$`), 'listRemoteAttemptResults', () => ({
+      status: 200,
+      body: { attemptId: ATT, items: [], closure: entregue ? { sent: 1, skippedByLimit: 0, closedAt } : null, retentionLoss: null, expiration: null },
+    }));
+    await open();
+    const steps = await screen.findByRole('list', { name: /Etapas da tentativa 1/ }, SLOW);
+    const envio = () => within(steps).getAllByRole('listitem')[4];
+    // o processo terminou, mas os resultados ainda não foram confirmados: não é "concluída"
+    await waitFor(() => expect(envio()).toHaveTextContent(/Em andamento.*Enviando resultados.*não confirmados pela Platform/), SLOW);
+    // a máquina volta e fecha o envio: a próxima conferência (5 s) conclui a etapa
+    entregue = true;
+    await waitFor(() => expect(envio()).toHaveTextContent(/Concluída.*Enviando resultados/), { timeout: 12_000 });
+    expect(envio()).not.toHaveTextContent('não confirmados');
+  }, 20_000);
+
   it('registro do preparo disponível: mostrado como texto; tentativa concluída com o envio fechado tem as quatro etapas concluídas', async () => {
     const done = attempt({
       state: 'SUCCEEDED',
@@ -721,7 +762,8 @@ describe('AMBIENTE-PYTHON-001: derivação das etapas', () => {
     expect(statuses(base({ state: 'RUNNING', startedAt: T, environment: env({ stages, report }) }))).toEqual(['done', 'done', 'current', 'pending']);
     const ended = base({ state: 'FAILED', startedAt: T, endedAt: T, exitCode: 1, environment: env({ stages, report }) });
     expect(statuses(ended, 'pending')).toEqual(['done', 'done', 'done', 'current']);
-    expect(statuses(ended, 'unknown')).toEqual(['done', 'done', 'done', 'current']);
+    // o fim do processo não conclui o envio: sem como conferir, "sem confirmação"
+    expect(statuses(ended, 'unknown')).toEqual(['done', 'done', 'done', 'unconfirmed']);
     expect(statuses(ended, 'done')).toEqual(['done', 'done', 'done', 'done']);
     expect(deriveManagedSteps(ended)[3].at).toBe(T);
   });

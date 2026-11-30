@@ -112,7 +112,10 @@ async function gerarLista(nome: string, evid: string): Promise<{ d: Locator; tex
   await shot(d, `${evid}-1-pedido`);
   // AMBIENTE-PYTHON-002: a tela mostra o resumo; a lista completa com hashes fica em "Detalhes técnicos" (recolhida)
   const lista = d.getByText(/^Resumo: \d+ bibliotecas? declaradas? e \d+ indiretas?\./);
-  const falha = d.getByText(/Incompatível com esta máquina|Lista não gerada|não respondeu dentro do prazo/);
+  // os títulos acompanham a causa (AMBIENTE-PYTHON-002): versão inexistente não é "incompatível"
+  const falha = d.getByText(
+    /^(Versão não encontrada|Incompatível com esta máquina|Dependências em conflito|PyPI público inacessível|pip indisponível neste Python|Tempo esgotado ao gerar a lista|Lista não gerada)$|não respondeu dentro do prazo/,
+  );
   await expect(lista.or(falha).first()).toBeVisible({ timeout: 600_000 });
   await shot(d, `${evid}-2-resposta`);
   const texto = await d.innerText();
@@ -220,6 +223,13 @@ async function acompanhar(x: string, evid: string, limite = 900_000, durante?: (
   const depois = await comando('estado');
   log(ARQ, `${evid}: tentativa`, { ...t, etapas: etapas(t.attempt), relatorio: relatorio(t.attempt), sequencia_vista_no_aplicativo: vistos, ambiente_existiu_durante: [...ambientes], depois: { tentativas: depois.tentativas, ambientes: depois.ambientesNasTentativas, resultadosPendentes: depois.resultadosPendentes } });
   return { t, depois, ambientes: [...ambientes] };
+}
+
+/** A etapa "Enviando resultados" do cartão mais recente da seção, como texto (sem recarregar: o cartão se atualiza sozinho). */
+async function envioNoCartao(): Promise<string> {
+  const c = secao().getByRole('article').or(secao().locator('[aria-label^="Solicitação de "]')).first();
+  const li = c.getByRole('listitem').filter({ hasText: 'Enviando resultados' });
+  return (await li.count()) > 0 ? (await li.first().innerText()).replace(/\s+/g, ' ').trim() : '';
 }
 
 async function cartao(evid: string) {
@@ -392,16 +402,30 @@ test.describe.serial('AMBIENTE-PYTHON-002: ponta a ponta', () => {
   test('B. falhas explicadas sem iniciar a automação: versão inexistente e sem wheel compatível', async () => {
     test.skip(!quando('falhas'));
     test.setTimeout(1_800_000);
-    for (const [nome, evid, esperado] of [
-      ['Robô versão inexistente', 'B-versao', /o projeto ou a versão pedida não existe no PyPI público[\s\S]*99\.0\.0/],
-      ['Robô sem wheel', 'B-wheel', /uvloop==0\.21\.0[\s\S]*(wheel|compil)/i],
+    for (const [nome, evid, esperado, titulo, outro] of [
+      ['Robô versão inexistente', 'B-versao', /o projeto ou a versão pedida não existe no PyPI público[\s\S]*99\.0\.0/, 'Versão não encontrada', 'Incompatível com esta máquina'],
+      ['Robô sem wheel', 'B-wheel', /uvloop==0\.21\.0[\s\S]*(wheel|compil)/i, 'Incompatível com esta máquina', 'Versão não encontrada'],
     ] as const) {
+      const declaradaAntes = sql(`SELECT dependencies::text FROM automation_runtime_requirements WHERE automation_id = '${G.automacoes[nome].automation}' ORDER BY revision_number DESC LIMIT 1`);
       const antes = sql(`SELECT count(*) FROM remote_executions WHERE automation_version_id = '${G.automacoes[nome].version}'`);
       const { d, texto, ok } = await gerarLista(nome, evid);
       expect(ok, 'a lista não sai').toBe(false);
       log(ARQ, `${evid}: tela`, texto);
       log(ARQ, `${evid}: resposta da máquina`, sql(`SELECT outcome || '|' || coalesce(failure_requirement, '') || '|' || coalesce(failure_phase, '') || '|' || coalesce(failure_summary, '') FROM managed_environment_resolutions WHERE automation_version_id = '${G.automacoes[nome].version}' ORDER BY requested_at DESC LIMIT 1`));
       expect(texto).toMatch(esperado);
+      // o título acompanha a causa
+      await expect(d.getByText(titulo, { exact: true })).toBeVisible();
+      await expect(d.getByText(outro, { exact: true })).toHaveCount(0);
+      log(ARQ, `${evid}: título`, titulo);
+      if (evid === 'B-versao') {
+        // as versões do índice: as MAIS RECENTES, pela ordem das versões, e só como informação
+        const versoes = /Versões mais recentes no índice, só para informação \(a versão declarada não é trocada\): ([^.]+(?:\.[0-9a-z]+)*)/.exec(texto);
+        expect(versoes, texto).not.toBeNull();
+        log(ARQ, 'B-versao: versões mostradas', versoes![1]);
+        expect(versoes![1]).toMatch(/^2\.\d+/);
+        expect(versoes![1]).not.toMatch(/(^|, )1\.\d/);
+      }
+      expect(sql(`SELECT dependencies::text FROM automation_runtime_requirements WHERE automation_id = '${G.automacoes[nome].automation}' ORDER BY revision_number DESC LIMIT 1`), 'a versão declarada não foi trocada').toBe(declaradaAntes);
       expect(texto).not.toMatch(/não conseguiu acessar o PyPI/);
       expect(texto).toContain('Nada foi autorizado.');
       await expect(d.getByRole('button', { name: 'Autorizar o ambiente por execução' })).toBeDisabled();
@@ -453,14 +477,85 @@ test.describe.serial('AMBIENTE-PYTHON-002: ponta a ponta', () => {
       expect(antes.ambientesNasTentativas).toContain(tentativa(x).attempt);
       expect(depois.saidas).toBe(antes.saidas);
       expect(depois.ambientesNasTentativas).toBe(antes.ambientesNasTentativas);
+      // o processo terminou na máquina, mas a Platform não sabe: o cartão não diz que o envio foi concluído
+      await go(page, versao(nome));
+      const duranteAQueda = await envioNoCartao();
+      log(ARQ, 'D: cartão com o canal fora', duranteAQueda);
+      expect(duranteAQueda).not.toMatch(/^Concluída/);
     } finally {
       canal('retomar');
     }
+    // depois de reconectar: a sequência da etapa no cartão (sem recarregar), até "Concluída"
+    const sequencia: { em: string; texto: string }[] = [];
+    const ateConcluir = Date.now() + 300_000;
+    while (Date.now() < ateConcluir) {
+      const agora = await envioNoCartao();
+      if (sequencia[sequencia.length - 1]?.texto !== agora) sequencia.push({ em: new Date().toISOString(), texto: agora });
+      if (/^Concluída/.test(agora)) break;
+      await page.waitForTimeout(700);
+    }
+    await shot(secao().getByRole('article').or(secao().locator('[aria-label^="Solicitação de "]')).first(), 'D-cartao-entregue');
+    const ids = sql(`SELECT attempt_id FROM remote_attempts WHERE remote_execution_id = '${x}' ORDER BY attempt_number DESC LIMIT 1`);
+    log(ARQ, 'D: etapa "Enviando resultados" no cartão depois de reconectar', {
+      sequencia,
+      banco: sql(
+        `SELECT 'fim=' || coalesce(to_char(ended_at, 'HH24:MI:SS.MS'), '-') FROM remote_attempts WHERE attempt_id = '${ids}'`,
+      ),
+      resultados: sql(`SELECT string_agg(file_name || '@' || to_char(received_at, 'HH24:MI:SS.MS'), ',') FROM remote_attempt_results WHERE attempt_id = '${ids}'`),
+    });
+    expect(sequencia[sequencia.length - 1].texto, JSON.stringify(sequencia)).toMatch(/^Concluída Enviando resultados/);
+    // nenhum "Concluída" antes de o envio ser confirmado: a sequência só termina nele
+    expect(sequencia.filter((q) => /^Concluída/.test(q.texto)).length).toBe(1);
     const { t } = await acompanhar(x, 'D-limpeza', 600_000);
     expect(t.state).toBe('SUCCEEDED');
     const recebido = sql(`SELECT file_name || '=' || sha256 FROM remote_attempt_results WHERE attempt_id = '${t.attempt}' ORDER BY file_name`);
     expect(saidaAntes.replace(/\/ex-[0-9a-f]+\//, '/')).toBe(`${id8}/${recebido}`);
     await expect.poll(async () => (await comando('estado')).tentativas as string, { timeout: 180_000, intervals: [3_000] }).not.toContain(t.attempt);
+  });
+
+  test('F. uma nova geração da lista falha (PyPI inacessível para a máquina) e o aceite anterior continua valendo e sendo usado', async () => {
+    test.skip(!quando('aceite-mantido'));
+    test.setTimeout(2_400_000);
+    const nome = 'Robô conciliação';
+    const v = G.automacoes[nome].version;
+    await garantirAceite(nome, 'F-0');
+    const aceite = () =>
+      sql(`SELECT authorization_id || '|' || lock_sha256 || '|' || coalesce(revoked_at::text, '') FROM managed_environment_authorizations WHERE automation_version_id = '${v}' AND agent_id = '${G.agente}' AND revoked_at IS NULL ORDER BY granted_at DESC LIMIT 1`);
+    const antes = aceite();
+    expect(antes, 'há um aceite vigente').not.toBe('');
+    log(ARQ, 'F: aceite antes', antes);
+    // a máquina perde o acesso ao índice: a CÓPIA DE LABORATÓRIO reabre com a configuração EXPLÍCITA de teste do índice apontando
+    // para uma porta local sem nada escutando (127.0.0.1:49390). Nenhuma configuração da máquina ou do pip pessoal é tocada.
+    const trocar = (modo: 'com-indice' | 'sem-indice') => execFileSync('python', ['-I', join(LABDIR, 'cfg-lab.py'), modo], { encoding: 'utf8' });
+    expect(execFileSync('netstat', ['-ano'], { encoding: 'utf8' }).includes(':49390 '), 'nada escuta em 49390').toBe(false);
+    await fecharExe(pidAtual());
+    trocar('com-indice');
+    try {
+      await abrirExe();
+      const { d, texto, ok } = await gerarLista(nome, 'F-1');
+      expect(ok, 'a nova lista não sai').toBe(false);
+      log(ARQ, 'F-1: tela', texto);
+      log(ARQ, 'F-1: resposta da máquina', sql(`SELECT outcome || '|' || coalesce(failure_requirement, '') || '|' || coalesce(failure_phase, '') || '|' || coalesce(left(failure_summary, 300), '') FROM managed_environment_resolutions WHERE automation_version_id = '${v}' ORDER BY requested_at DESC LIMIT 1`));
+      // a falha e o aceite que continua valendo aparecem SEPARADOS; nada diz que a autorização foi perdida
+      await expect(d.getByText('O aceite anterior continua valendo')).toBeVisible();
+      expect(texto).not.toContain('Nada foi autorizado.');
+      await shot(d, 'F-1-falha-e-aceite-mantido');
+      expect(aceite(), 'o mesmo aceite, com o mesmo lock').toBe(antes);
+      await d.getByRole('button', { name: 'Cancelar' }).click();
+    } finally {
+      await fecharExe(pidAtual()).catch(() => undefined);
+      trocar('sem-indice');
+      await abrirExe();
+    }
+    // com o acesso de volta, a execução no ambiente por execução segue com a lista ACEITA (o mesmo lock)
+    await page.waitForTimeout(65_000);
+    const x = await solicitar(nome, 'MANAGED');
+    const { t } = await acompanhar(x, 'F-2', 900_000);
+    expect(t.state).toBe('SUCCEEDED');
+    const lockDaTentativa = sql(`SELECT coalesce(lock_sha256, '') FROM remote_attempt_environments WHERE attempt_id = '${t.attempt}'`);
+    log(ARQ, 'F-2: execução depois da falha', { tentativa: t.attempt, lock: lockDaTentativa, aceite: antes.split('|')[1] });
+    expect(lockDaTentativa).toBe(antes.split('|')[1]);
+    expect(aceite()).toBe(antes);
   });
 
   test('E. poda do cache pelo limite (1 MiB), com wheels públicos pequenos, e o limite padrão de volta', async () => {
