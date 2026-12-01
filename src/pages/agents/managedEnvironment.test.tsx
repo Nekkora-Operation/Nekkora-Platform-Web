@@ -28,6 +28,8 @@ const AUTHZ = '66666666-6666-4666-8666-666666666666';
 const RES = '88888888-8888-4888-8888-888888888888';
 const MAUTH = '99999999-9999-4999-8999-999999999999';
 const ATT = '77777777-7777-4777-8777-777777777777';
+/** LICENCIAMENTO-002 (#90): a disponibilidade agora vem nas leituras de registros e resultados; sem retenção ligada neste teste. */
+const NO_RETENTION = { state: 'NO_RETENTION', days: 30, startsAt: null, deliveryEnd: null, availableUntil: null } as const;
 const T = '2026-11-10T10:00:00Z';
 const ENV_A = 'A'.repeat(43);
 const SHA = 'a'.repeat(64);
@@ -655,11 +657,11 @@ describe('AMBIENTE-PYTHON-001: detalhe da execução remota', () => {
     let entregue = false;
     api.on('GET', new RegExp(`/attempts/${ATT}/logs(\\?.*)?$`), 'listRemoteAttemptLogs', () => ({
       status: 200,
-      body: { attemptId: ATT, items: [], total: 0, automationLines: 0, systemLines: 0, nextAfter: null, closure: { lines: 0, droppedLines: 0, closedAt }, retentionLoss: null, expiration: null },
+      body: { attemptId: ATT, items: [], total: 0, automationLines: 0, systemLines: 0, nextAfter: null, closure: { lines: 0, droppedLines: 0, closedAt }, retentionLoss: null, expiration: null, availability: NO_RETENTION },
     }));
     api.on('GET', new RegExp(`/attempts/${ATT}/results$`), 'listRemoteAttemptResults', () => ({
       status: 200,
-      body: { attemptId: ATT, items: [], closure: entregue ? { sent: 1, skippedByLimit: 0, closedAt } : null, retentionLoss: null, expiration: null },
+      body: { attemptId: ATT, items: [], closure: entregue ? { sent: 1, skippedByLimit: 0, closedAt } : null, retentionLoss: null, expiration: null, availability: NO_RETENTION },
     }));
     await open();
     const steps = await screen.findByRole('list', { name: /Etapas da tentativa 1/ }, SLOW);
@@ -705,11 +707,11 @@ describe('AMBIENTE-PYTHON-001: detalhe da execução remota', () => {
     const closedAt = '2026-11-10T10:02:05Z';
     api.on('GET', new RegExp(`/attempts/${ATT}/logs$`), 'listRemoteAttemptLogs', {
       status: 200,
-      body: { attemptId: ATT, items: [], total: 0, automationLines: 0, systemLines: 0, nextAfter: null, closure: { lines: 0, droppedLines: 0, closedAt }, retentionLoss: null, expiration: null },
+      body: { attemptId: ATT, items: [], total: 0, automationLines: 0, systemLines: 0, nextAfter: null, closure: { lines: 0, droppedLines: 0, closedAt }, retentionLoss: null, expiration: null, availability: NO_RETENTION },
     });
     api.on('GET', new RegExp(`/attempts/${ATT}/results$`), 'listRemoteAttemptResults', {
       status: 200,
-      body: { attemptId: ATT, items: [], closure: { sent: 0, skippedByLimit: 0, closedAt }, retentionLoss: null, expiration: null },
+      body: { attemptId: ATT, items: [], closure: { sent: 0, skippedByLimit: 0, closedAt }, retentionLoss: null, expiration: null, availability: NO_RETENTION },
     });
     api.on('GET', `/api/v1/o/${ORG}/remote-executions/${X1}/attempts/${ATT}/environment-log`, 'getRemoteAttemptEnvironmentLog', {
       status: 200,
