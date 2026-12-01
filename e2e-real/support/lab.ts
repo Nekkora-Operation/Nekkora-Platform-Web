@@ -340,3 +340,21 @@ export const dayFromNow = (days: number) => {
   const d = new Date(Date.now() + days * 86_400_000);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+
+/**
+ * AMBIENTE-PYTHON-002 (077): as dependências são salvas NA VERSÃO (seção "Dependências Python" da página da versão). Com
+ * `add`, inclui uma biblioteca (nome e versão exata) antes de salvar; sem, salva só as do pacote. A página já deve estar
+ * aberta na versão.
+ */
+export async function saveVersionDependencies(page: Page, add?: { name: string; version: string }) {
+  const deps = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Dependências Python' }) });
+  await deps.waitFor();
+  if (add) {
+    await deps.getByLabel('Biblioteca', { exact: true }).fill(add.name);
+    await deps.getByLabel('Versão', { exact: true }).fill(add.version);
+    await deps.getByRole('button', { name: 'Incluir biblioteca' }).click();
+    await deps.getByText('Alterações não salvas').waitFor({ timeout: 30_000 });
+  }
+  await deps.getByRole('button', { name: /^Salvar dependências da versão/ }).click();
+  await deps.getByText(/salvas \(revisão \d+\)/).waitFor({ timeout: 30_000 });
+}

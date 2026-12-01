@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 // @ts-expect-error módulo .mjs da ferramenta do laboratório (sem tipos)
 import { compose } from '../tools/lab/lab.mjs';
 import { Authenticator } from '../mock/totp';
-import { activateAutomation, confirmStepUp, LAB, newVersionWithPackage, signInWithTotp, signUpAndEnroll, type Person } from './support/lab';
+import { activateAutomation, confirmStepUp, LAB, newVersionWithPackage, saveVersionDependencies, signInWithTotp, signUpAndEnroll, type Person } from './support/lab';
 
 /**
  * PLATFORM-LICENCIAMENTO-001 — ROTEIRO DA MÁQUINA: a Web de produção, a API real do laboratório descartável e o EXECUTÁVEL
@@ -321,6 +321,7 @@ test('PLATFORM-LICENCIAMENTO-001 com o Client empacotado: licença → execuçã
       await settle(anaPage);
       const id = /versoes\/([0-9a-f-]{36})/.exec(url)![1];
       await expect.poll(() => sql(`SELECT status FROM automation_versions WHERE automation_version_id = '${id}'`), { timeout: 60_000 }).toBe('2');
+      await saveVersionDependencies(anaPage);
       return url;
     };
     const versaoRapida = await publicar(RAPIDO);
@@ -335,13 +336,7 @@ test('PLATFORM-LICENCIAMENTO-001 com o Client empacotado: licença → execuçã
     await expect(anaPage.getByText('Uma licença foi vinculada a esta automação.')).toBeVisible();
     expect(sql(`SELECT l.license_number FROM organization_license_assignments g JOIN organization_licenses l ON l.license_id = g.license_id WHERE g.automation_id = '${automation}' AND g.released_at IS NULL`)).toBe('1');
 
-    // as dependências de execução: só as do próprio pacote
-    await go(anaPage, automationUrl);
-    const deps = anaPage.locator('section').filter({ has: anaPage.getByRole('heading', { name: 'Dependências de execução' }) });
-    await deps.getByRole('button', { name: /Declarar dependências|Declarar de novo/ }).click();
-    await deps.getByRole('radio', { name: /Só as do pacote/ }).check();
-    await deps.getByRole('button', { name: 'Declarar', exact: true }).click();
-    await expect(deps.getByText(/Dependências declaradas \(revisão \d+\)/)).toBeVisible({ timeout: 30_000 });
+    // as dependências: só as do próprio pacote, salvas em cada versão ao publicar (AMBIENTE-PYTHON-002)
     log('2_automacao_publicada_e_licenciada', { automacao: AUTOMACAO, pacote: 'robo-licenca-rapido.zip (sintetico)', licenca: 'nº 1 vinculada pela administradora', dependencias: 'as do pacote' });
 
     // ================================================================ 3. o Worker e a máquina (habilitação no executável)

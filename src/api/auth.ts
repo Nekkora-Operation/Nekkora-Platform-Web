@@ -22,6 +22,8 @@ export interface Me {
   organizationLicenseModel?: 'legacy' | 'licensed';
   /** RELEASE-2.2: se esta Platform aceita execução remota; ausente (API anterior ao campo) = indisponível. */
   remoteExecutionAvailable?: boolean;
+  /** AMBIENTE-PYTHON-001: o ambiente por execução está disponível (chave ligada e execução remota disponível); ausente = indisponível. */
+  managedEnvironmentAvailable?: boolean;
   /** LICENCIAMENTO-002 (075): organização bloqueada pela Nekkora; ausente (API anterior ao campo) = não bloqueada. */
   organizationHeldByNekkora?: boolean;
 }

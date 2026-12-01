@@ -145,6 +145,8 @@ beforeEach(() => {
   const locks = fakeLocks();
   setOperationRegistryForTest(createOperationRegistry({ storage: () => localStorage, locks: () => locks, now: () => Date.now() }));
   api = new RouteApi().install();
+  // AMBIENTE-PYTHON-002: a seção Dependências Python da versão fica fora destes testes (Platform sem o recurso)
+  api.on('GET', new RegExp(`/api/v1/o/${ORG}/automation-versions/[^/]+/runtime-requirements$`), 'getVersionRuntimeRequirements', { status: 404, body: { error: 'not_found' } });
   csrfStore.setSession(ORG, 'ses');
   candidates = [];
   executions = [];

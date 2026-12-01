@@ -1,5 +1,5 @@
 {
-  "openapiSha256": "a099f8ed789671607f6b5506a7489a8c115f107f391ebee502d428d779d2c16a",
+  "openapiSha256": "bc6884ea581b9578e030ac845ade88d2dce4b0b88449c9078b807ca8b0b7c2cd",
   "schemas": {
     "Error": {
       "type": "object",
@@ -21,7 +21,8 @@
             "rate_limited",
             "internal_error",
             "service_unavailable",
-            "unsupported_contract"
+            "unsupported_contract",
+            "gone"
           ]
         },
         "reason": {
@@ -54,6 +55,8 @@
             "remote_execution_unavailable",
             "runtime_requirements_unresolved",
             "runtime_requirements_changed",
+            "runtime_requirements_conflict",
+            "runtime_requirements_by_version",
             "remote_authorization_missing",
             "remote_authorization_revoked",
             "remote_authorization_expired",
@@ -106,7 +109,16 @@
             "client_grant_exists",
             "client_scope_unavailable",
             "client_grant_widening_requires_request",
-            "organization_held"
+            "organization_held",
+            "managed_environment_unavailable",
+            "managed_environment_machine_incompatible",
+            "managed_environment_base_not_installation",
+            "managed_environment_resolution_pending",
+            "managed_environment_resolution_not_current",
+            "managed_environment_lock_changed",
+            "managed_environment_not_authorized",
+            "managed_environment_changed",
+            "managed_environment_log_expired"
           ]
         }
       }
@@ -6624,6 +6636,9 @@
         },
         "remoteExecutionAvailable": {
           "type": "boolean"
+        },
+        "managedEnvironmentAvailable": {
+          "type": "boolean"
         }
       }
     },
@@ -6855,6 +6870,13 @@
         "authorizationValidUntil": {
           "type": "string",
           "format": "date-time"
+        },
+        "environmentMode": {
+          "type": "string",
+          "enum": [
+            "PREPARED",
+            "MANAGED"
+          ]
         }
       }
     },
@@ -6971,7 +6993,551 @@
                     "type": "null"
                   }
                 ]
+              },
+              "managedEnvironment": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "compatible",
+                  "authorized"
+                ],
+                "properties": {
+                  "compatible": {
+                    "type": "boolean"
+                  },
+                  "authorized": {
+                    "type": "string",
+                    "enum": [
+                      "NONE",
+                      "CURRENT",
+                      "STALE"
+                    ]
+                  }
+                }
               }
+            }
+          }
+        }
+      }
+    },
+    "ManagedEnvironmentLockItem": {
+      "type": "object",
+      "required": [
+        "name",
+        "version",
+        "sha256",
+        "fileName"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "ManagedEnvironmentFailure": {
+      "type": "object",
+      "required": [
+        "phase"
+      ],
+      "properties": {
+        "requirement": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "phase": {
+          "type": "string"
+        },
+        "summary": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 500
+        }
+      }
+    },
+    "ManagedEnvironment": {
+      "type": "object",
+      "required": [
+        "available",
+        "machineCompatible",
+        "baseEligible",
+        "basePython",
+        "requirements",
+        "resolution",
+        "externalPrerequisites",
+        "authorization"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "machineCompatible": {
+          "type": "boolean"
+        },
+        "baseEligible": {
+          "type": "boolean"
+        },
+        "basePython": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "environmentId",
+            "pythonVersion",
+            "kind"
+          ],
+          "properties": {
+            "environmentId": {
+              "type": "string"
+            },
+            "pythonVersion": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string"
+            }
+          }
+        },
+        "requirements": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "revision",
+            "dependencies"
+          ],
+          "properties": {
+            "revision": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "dependencies": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "resolution": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "resolutionId",
+            "state",
+            "requestedAt",
+            "current"
+          ],
+          "properties": {
+            "resolutionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "state": {
+              "type": "string",
+              "enum": [
+                "PENDING",
+                "ANSWERED",
+                "UNANSWERED"
+              ]
+            },
+            "outcome": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "RESOLVED",
+                "INCOMPATIBLE",
+                "ENVIRONMENT_GONE",
+                "NOT_RESOLVED",
+                null
+              ]
+            },
+            "requestedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "answerValidUntil": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "answeredAt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "pythonVersion": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pipVersion": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "lock": {
+              "type": [
+                "array",
+                "null"
+              ],
+              "items": {
+                "$ref": "#/components/schemas/ManagedEnvironmentLockItem"
+              }
+            },
+            "lockSha256": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "failure": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ManagedEnvironmentFailure"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "current": {
+              "type": "boolean"
+            },
+            "waitingForExecution": {
+              "type": "boolean"
+            }
+          }
+        },
+        "externalPrerequisites": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "code",
+              "package",
+              "checks"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "package": {
+                "type": "string"
+              },
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "authorization": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "authorizationId",
+            "status"
+          ],
+          "properties": {
+            "authorizationId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "CURRENT",
+                "STALE"
+              ]
+            },
+            "staleReasons": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "lockSha256": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "packages": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "checks": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "grantedAt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "requirementsRevision": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "diff": {
+              "type": [
+                "object",
+                "null"
+              ],
+              "properties": {
+                "added": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "removed": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "changed": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "from",
+                      "to"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "from": {
+                        "type": "string"
+                      },
+                      "to": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "ManagedEnvironmentAuthorizationRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "versionId",
+        "resolutionId",
+        "lockSha256",
+        "checks",
+        "acknowledge"
+      ],
+      "properties": {
+        "versionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "resolutionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "lockSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "acknowledge": {
+          "type": "boolean",
+          "enum": [
+            true
+          ]
+        }
+      }
+    },
+    "RemoteAttemptEnvironment": {
+      "type": "object",
+      "required": [
+        "lockSha256",
+        "packages",
+        "checks",
+        "stages",
+        "report"
+      ],
+      "properties": {
+        "lockSha256": {
+          "type": "string"
+        },
+        "packages": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "stage",
+              "at"
+            ],
+            "properties": {
+              "stage": {
+                "type": "string",
+                "enum": [
+                  "ENV_CREATING",
+                  "DEPS_INSTALLING"
+                ]
+              },
+              "at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            }
+          }
+        },
+        "report": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "outcome",
+            "reportedAt"
+          ],
+          "properties": {
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "READY",
+                "FAILED",
+                "INTERRUPTED"
+              ]
+            },
+            "pythonVersion": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "pipVersion": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "installed": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "version"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "version": {
+                    "type": "string"
+                  },
+                  "sha256": {
+                    "type": "string"
+                  }
+                }
+              }
+            },
+            "failure": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ManagedEnvironmentFailure"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "createMs": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "installMs": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "logAvailable": {
+              "type": "boolean"
+            },
+            "logExpiredAt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "reportedAt": {
+              "type": "string",
+              "format": "date-time"
             }
           }
         }
@@ -7593,6 +8159,13 @@
         "waitingForSlot": {
           "type": "boolean"
         },
+        "environmentMode": {
+          "type": "string",
+          "enum": [
+            "PREPARED",
+            "MANAGED"
+          ]
+        },
         "attempts": {
           "type": "array",
           "items": {
@@ -7672,6 +8245,10 @@
                   "LICENSE_REQUIRED",
                   "LICENSE_EXPIRED",
                   "ORGANIZATION_HELD",
+                  "ENVIRONMENT_SETUP_FAILED",
+                  "DEPENDENCY_INSTALL_FAILED",
+                  "ENVIRONMENT_SETUP_INTERRUPTED",
+                  "EXTERNAL_PREREQUISITE_MISSING",
                   null
                 ]
               },
@@ -7846,6 +8423,16 @@
                   "null"
                 ],
                 "format": "date-time"
+              },
+              "environment": {
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/RemoteAttemptEnvironment"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
               }
             }
           }
@@ -7980,42 +8567,7 @@
             "object",
             "null"
           ],
-          "required": [
-            "revision",
-            "source",
-            "dependencies",
-            "contentSha256",
-            "declaredAt"
-          ],
-          "properties": {
-            "revision": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "source": {
-              "type": "string",
-              "enum": [
-                "PACKAGE",
-                "FILE",
-                "TEXT",
-                "NONE_CONFIRMED"
-              ]
-            },
-            "dependencies": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "contentSha256": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
-            },
-            "declaredAt": {
-              "type": "string",
-              "format": "date-time"
-            }
-          }
+          "$ref": "#/components/schemas/RuntimeRequirementsDeclared"
         },
         "published": {
           "type": [
@@ -8083,6 +8635,457 @@
               "type": "boolean"
             }
           }
+        }
+      }
+    },
+    "RuntimeRequirementsDeclared": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "revision",
+        "source",
+        "dependencies",
+        "contentSha256",
+        "declaredAt",
+        "scope",
+        "items"
+      ],
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "PACKAGE",
+            "FILE",
+            "TEXT",
+            "NONE_CONFIRMED",
+            "COMPOSED"
+          ]
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "contentSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "declaredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "VERSION",
+            "AUTOMATION"
+          ]
+        },
+        "automationVersionId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/RuntimeRequirementItem"
+          }
+        }
+      }
+    },
+    "RuntimeRequirementLine": {
+      "type": "object",
+      "required": [
+        "number",
+        "text",
+        "kind",
+        "problem"
+      ],
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "EXACT",
+            "DUPLICATE",
+            "CONFLICT",
+            "RANGE",
+            "NO_VERSION",
+            "MARKER",
+            "REMOTE",
+            "LOCAL_PATH",
+            "INCLUDE",
+            "OPTION",
+            "HASH",
+            "UNKNOWN"
+          ]
+        },
+        "problem": {
+          "type": "boolean"
+        },
+        "dependency": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "RuntimeRequirementsEffective": {
+      "type": "object",
+      "required": [
+        "dependencies",
+        "conflicts",
+        "resolved"
+      ],
+      "properties": {
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/RuntimeRequirementsConflict"
+          }
+        },
+        "resolved": {
+          "type": "boolean"
+        }
+      }
+    },
+    "RuntimeRequirementItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dependency",
+        "origin"
+      ],
+      "properties": {
+        "dependency": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "PACKAGE_FILE",
+            "IMPORT",
+            "MANUAL",
+            "AUTOMATION"
+          ]
+        }
+      }
+    },
+    "RuntimeRequirementsConflict": {
+      "type": "object",
+      "required": [
+        "name",
+        "published",
+        "declared"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "published": {
+          "type": "string"
+        },
+        "declared": {
+          "type": "string"
+        }
+      }
+    },
+    "VersionRuntimeRequirementsDeclaration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/components/schemas/RuntimeRequirementItem"
+          }
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "VersionRuntimeRequirements": {
+      "type": "object",
+      "required": [
+        "automationId",
+        "automationVersionId",
+        "versionNumber",
+        "versionStatus",
+        "hasPackage",
+        "packageDependencies",
+        "packageFile",
+        "declared",
+        "effective",
+        "acceptedMachines"
+      ],
+      "properties": {
+        "automationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "automationVersionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "versionNumber": {
+          "type": "integer"
+        },
+        "versionStatus": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "ARCHIVED"
+          ]
+        },
+        "hasPackage": {
+          "type": "boolean"
+        },
+        "packageDependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "packageFile": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "status",
+            "sha256",
+            "lines",
+            "dependencies",
+            "resolved",
+            "truncated",
+            "notInList",
+            "conflicts"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "FOUND",
+                "ABSENT",
+                "TOO_LARGE",
+                "UNREADABLE",
+                "NOT_READ"
+              ]
+            },
+            "sha256": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RuntimeRequirementLine"
+              }
+            },
+            "dependencies": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "resolved": {
+              "type": "boolean"
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "notInList": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "conflicts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RuntimeRequirementsConflict"
+              }
+            }
+          }
+        },
+        "declared": {
+          "$ref": "#/components/schemas/RuntimeRequirementsDeclared"
+        },
+        "effective": {
+          "$ref": "#/components/schemas/RuntimeRequirementsEffective"
+        },
+        "acceptedMachines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "agentId",
+              "name"
+            ],
+            "properties": {
+              "agentId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "RuntimeRequirementsPreviewRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "current",
+        "text",
+        "mode",
+        "origin"
+      ],
+      "properties": {
+        "current": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/components/schemas/RuntimeRequirementItem"
+          }
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 262144
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "ADD",
+            "REPLACE"
+          ]
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "IMPORT",
+            "MANUAL",
+            "PACKAGE_FILE"
+          ]
+        }
+      }
+    },
+    "RuntimeRequirementsPreview": {
+      "type": "object",
+      "required": [
+        "lines",
+        "items",
+        "resolved"
+      ],
+      "properties": {
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "number",
+              "text",
+              "kind",
+              "dependency",
+              "outcome",
+              "conflictsWith"
+            ],
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "text": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "EXACT",
+                  "DUPLICATE",
+                  "CONFLICT",
+                  "RANGE",
+                  "NO_VERSION",
+                  "MARKER",
+                  "REMOTE",
+                  "LOCAL_PATH",
+                  "INCLUDE",
+                  "OPTION",
+                  "HASH",
+                  "UNKNOWN"
+                ]
+              },
+              "dependency": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "ADDED",
+                  "ALREADY_IN_PACKAGE",
+                  "ALREADY_LISTED",
+                  "CONFLICT_PACKAGE",
+                  "CONFLICT_LISTED",
+                  "INVALID"
+                ]
+              },
+              "conflictsWith": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/RuntimeRequirementItem"
+          }
+        },
+        "resolved": {
+          "type": "boolean"
         }
       }
     },
@@ -18285,6 +19288,220 @@
         }
       }
     },
+    "getManagedEnvironment": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/automations/{automation}/remote-machines/{agent}/managed-environment",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/ManagedEnvironment"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "409": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "requestManagedEnvironmentResolution": {
+      "method": "POST",
+      "path": "/api/v1/o/{org}/automations/{automation}/remote-machines/{agent}/managed-environment/resolutions",
+      "responses": {
+        "201": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/ManagedEnvironment"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "409": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "authorizeManagedEnvironment": {
+      "method": "POST",
+      "path": "/api/v1/o/{org}/automations/{automation}/remote-machines/{agent}/managed-environment/authorizations",
+      "responses": {
+        "201": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/ManagedEnvironment"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "409": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "revokeManagedEnvironmentAuthorization": {
+      "method": "DELETE",
+      "path": "/api/v1/o/{org}/automations/{automation}/remote-machines/{agent}/managed-environment/authorizations/current",
+      "responses": {
+        "204": {
+          "contentType": null,
+          "schema": null
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "409": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
     "listRemoteExecutionCandidates": {
       "method": "GET",
       "path": "/api/v1/o/{org}/workspaces/{workspace}/remote-executions/candidates",
@@ -18588,6 +19805,60 @@
           }
         },
         "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "getRemoteAttemptEnvironmentLog": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/remote-executions/{execution}/attempts/{attempt}/environment-log",
+      "responses": {
+        "200": {
+          "contentType": "text/plain",
+          "schema": {
+            "type": "string"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "410": {
           "contentType": "application/json",
           "schema": {
             "$ref": "#/components/schemas/Error"
@@ -18982,6 +20253,156 @@
           "contentType": "application/json",
           "schema": {
             "$ref": "#/components/schemas/RuntimeRequirementsAnalysis"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "getVersionRuntimeRequirements": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/automation-versions/{version}/runtime-requirements",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/VersionRuntimeRequirements"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "declareVersionRuntimeRequirements": {
+      "method": "PUT",
+      "path": "/api/v1/o/{org}/automation-versions/{version}/runtime-requirements",
+      "responses": {
+        "201": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/VersionRuntimeRequirements"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "409": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "previewVersionRuntimeRequirements": {
+      "method": "POST",
+      "path": "/api/v1/o/{org}/automation-versions/{version}/runtime-requirements/preview",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/RuntimeRequirementsPreview"
           }
         },
         "400": {

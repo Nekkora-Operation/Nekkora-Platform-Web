@@ -43,3 +43,44 @@ export function declareRuntimeRequirements(
 ): Promise<RuntimeRequirements> {
   return send(org, 'declareRuntimeRequirements', path(org, automationId), { method: 'PUT', body });
 }
+
+// ---------------------------------------------------------------- AMBIENTE-PYTHON-002 (077): por versão
+
+export type VersionRuntimeRequirements = S['VersionRuntimeRequirements'];
+export type RuntimeRequirementItem = S['RuntimeRequirementItem'];
+export type RequirementOrigin = RuntimeRequirementItem['origin'];
+export type RuntimeRequirementsPreview = S['RuntimeRequirementsPreview'];
+export type PreviewLine = RuntimeRequirementsPreview['lines'][number];
+export type PackageRequirementsFile = NonNullable<VersionRuntimeRequirements['packageFile']>;
+
+const versionPath = (org: string, versionId: string) =>
+  `/api/v1/o/${encodeURIComponent(org)}/automation-versions/${encodeURIComponent(versionId)}/runtime-requirements`;
+
+/** As dependências Python de uma versão: as fixas do pacote, o requirements.txt do pacote e o que vale para ela. */
+export function getVersionRuntimeRequirements(org: string, versionId: string): Promise<VersionRuntimeRequirements> {
+  return send(org, 'getVersionRuntimeRequirements', versionPath(org, versionId));
+}
+
+/**
+ * Prévia, sem gravar, de importar um requirements.txt (IMPORT), incluir uma biblioteca (MANUAL) ou adotar as do arquivo do
+ * pacote (PACKAGE_FILE) sobre a lista que a pessoa vê (`current`). `mode` REPLACE troca só as acrescentadas na Platform.
+ */
+export function previewVersionRuntimeRequirements(
+  org: string,
+  versionId: string,
+  body: { current: RuntimeRequirementItem[]; text: string; mode: 'ADD' | 'REPLACE'; origin: 'IMPORT' | 'MANUAL' | 'PACKAGE_FILE' },
+): Promise<RuntimeRequirementsPreview> {
+  return send(org, 'previewVersionRuntimeRequirements', `${versionPath(org, versionId)}/preview`, { method: 'POST', body });
+}
+
+/**
+ * Salva as bibliotecas acrescentadas desta versão (revisão nova, só desta versão). Recusas (nada gravado): 409
+ * runtime_requirements_changed (outra pessoa salvou antes), runtime_requirements_conflict, runtime_requirements_unresolved.
+ */
+export function declareVersionRuntimeRequirements(
+  org: string,
+  versionId: string,
+  body: { items: RuntimeRequirementItem[]; expectedRevision?: number },
+): Promise<VersionRuntimeRequirements> {
+  return send(org, 'declareVersionRuntimeRequirements', versionPath(org, versionId), { method: 'PUT', body });
+}

@@ -84,6 +84,8 @@ export interface StepUpDialogProps<T> {
    * conferir e liberar de forma explícita.
    */
   guard?: { operation: string; target?: string };
+  /** Largura do diálogo (padrão md); lg para conteúdo com tabela. */
+  size?: 'md' | 'lg';
   /**
    * A1: consulta do ESTADO ATUAL quando o resultado ficou incerto (agora ou numa tentativa anterior registrada). Só leitura;
    * nunca reenvia. `true` = o ato está em vigor na Platform; `false` = a leitura não mostra o ato. Só para atos idempotentes
@@ -139,6 +141,7 @@ export function StepUpDialog<T>(props: StepUpDialogProps<T>) {
     guard,
     verify,
     onVerified,
+    size = 'md',
   } = props;
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -355,7 +358,7 @@ export function StepUpDialog<T>(props: StepUpDialogProps<T>) {
         setCode('');
         onClose();
       }}
-      size="md"
+      size={size}
     >
       <Stack gap={3}>
         {children}
