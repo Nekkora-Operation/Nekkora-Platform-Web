@@ -3720,6 +3720,192 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/o/{org}/schedules/automations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * As automacoes da pagina Agendamentos, com contagens e a proxima ocorrencia
+         * @description AGENDAMENTO-001. As automacoes ativas dos ambientes em que a pessoa tem automation_schedule.read, inclusive as que ainda nao tem agendamento. cannotCreate diz por que ainda nao da para criar (NO_PUBLISHED_VERSION, NO_ELIGIBLE_MACHINE). Busca por nome (q, sem distincao de maiusculas) e filtro por ambiente. Chave desligada: 404 schedules_unavailable.
+         */
+        get: operations["listScheduleAutomations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/o/{org}/automations/{automation}/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Os agendamentos de uma automacao
+         * @description Exige automation_schedule.read no ambiente da automacao. Excluidos nao aparecem (o historico deles continua).
+         */
+        get: operations["listAutomationSchedules"];
+        put?: never;
+        /**
+         * Cria um agendamento (quem cria fica responsavel)
+         * @description Exige automation_schedule.manage e automation.execute no ambiente e a confirmacao de identidade (403 step_up_required). A configuracao e validada como na previa: qualquer problema -> 400 schedule_invalid e nada e gravado (a previa diz quais). Nao instala dependencias nem autoriza ambientes: o Python escolhido e, no ambiente por execucao, o aceite vigente sao guardados como referencias.
+         */
+        post: operations["createSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/o/{org}/automations/{automation}/schedules/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Valida a configuracao e calcula a proxima ocorrencia, sem gravar
+         * @description Exige automation_schedule.manage e automation.execute no ambiente (sem confirmacao de identidade: nada e gravado). A API e a autoridade do calculo (fuso IANA; horario inexistente na mudanca de horario e pulado; repetido, a primeira correspondencia). problems: por campo do formulario; warnings: o que impediria uma ocorrencia agora mas nao o agendamento.
+         */
+        post: operations["previewSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/o/{org}/schedules/{schedule}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Um agendamento */
+        get: operations["getSchedule"];
+        /**
+         * Edita um agendamento (nova revisao; so as proximas ocorrencias)
+         * @description Exige as permissoes de gestao e a confirmacao de identidade. expectedRevision obrigatorio: outra revisao -> 409 schedule_changed (nada gravado). A situacao e o responsavel NAO mudam (assumir a responsabilidade e outra acao). Ativo continua ativo com a proxima ocorrencia da configuracao nova. O historico guarda a configuracao de cada ocorrencia.
+         */
+        put: operations["updateSchedule"];
+        post?: never;
+        /**
+         * Exclui um agendamento (nenhuma ocorrencia futura; o historico continua)
+         * @description Exige as permissoes de gestao e a confirmacao de identidade. A execucao ja solicitada NAO e cancelada (cancelar usa o fluxo da execucao).
+         */
+        delete: operations["deleteSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/o/{org}/schedules/{schedule}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pausa: nenhuma solicitacao nova depois da confirmacao
+         * @description Exige as permissoes de gestao e a confirmacao de identidade. A execucao ja solicitada NAO e cancelada. Nao muda o responsavel.
+         */
+        post: operations["pauseSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/o/{org}/schedules/{schedule}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reativa: a proxima ocorrencia FUTURA, sem recuperar as anteriores
+         * @description Exige as permissoes de gestao e a confirmacao de identidade. A configuracao vigente e conferida de novo, inclusive o responsavel e as referencias do Python e do aceite: qualquer falta -> 409 schedule_not_activatable (a previa diz o que).
+         */
+        post: operations["resumeSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/o/{org}/schedules/{schedule}/take-responsibility": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assume a responsabilidade pelas execucoes do agendamento
+         * @description Exige as permissoes de gestao e a confirmacao de identidade. So por esta acao explicita (editar, pausar ou excluir nao transferem). Nao reativa.
+         */
+        post: operations["takeScheduleResponsibility"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/o/{org}/schedules/{schedule}/occurrences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Historico das ocorrencias (mais recentes primeiro)
+         * @description Exige automation_schedule.read. before: o cursor (nextBefore da pagina anterior).
+         */
+        get: operations["listScheduleOccurrences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/o/{org}/schedules/{schedule}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A trilha do agendamento (atos das pessoas e do agendador) */
+        get: operations["listScheduleEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3731,7 +3917,7 @@ export interface components {
              * @description PLATFORM-V2-001: motivo opcional de um codigo conhecido (conflict: workspace_name_taken, worker_limit_reached, draft_exists, draft_changed, local_run_authorization_exists, organization_name_taken; forbidden: step_up_required). 075 (LICENCIAMENTO-002): forbidden + organization_held = organizacao bloqueada pela Nekkora; nada novo foi feito, a leitura continua, procure o suporte. Cliente que nao o conhece trata o codigo como sempre
              * @enum {string}
              */
-            reason?: "workspace_name_taken" | "step_up_required" | "worker_limit_reached" | "license_already_assigned" | "automation_already_licensed" | "license_not_valid" | "license_automation_archived" | "license_ended" | "license_period_overlaps" | "license_period_already_ended" | "license_model_unchanged" | "license_preview_changed" | "license_required" | "license_expired" | "run_not_covered" | "capacity_pending_limit_reached" | "license_not_assigned" | "license_transfer_same_automation" | "license_transfer_work_in_progress" | "organization_responsible_not_found" | "organization_responsible_is_client" | "previous_agent_session_has_outcome" | "previous_agent_session_already_reconciled" | "license_transfer_requester_not_admin" | "remote_execution_unavailable" | "runtime_requirements_unresolved" | "runtime_requirements_changed" | "runtime_requirements_conflict" | "runtime_requirements_by_version" | "remote_authorization_missing" | "remote_authorization_revoked" | "remote_authorization_expired" | "remote_machine_not_enabled" | "remote_machine_paused" | "remote_machine_incompatible" | "remote_machine_busy" | "remote_machine_unconfirmed" | "remote_machine_finishing" | "remote_previous_processes_pending" | "remote_previous_result_unconfirmed" | "remote_attempt_not_unconfirmed" | "remote_attempt_already_reconciled" | "remote_requirements_not_declared" | "remote_requirements_conflict" | "remote_package_not_supported" | "remote_package_not_registered" | "remote_python_not_selected" | "remote_python_not_in_inventory" | "remote_dependency_check_too_soon" | "remote_dependency_check_closed" | "remote_result_unavailable" | "remote_attempt_not_finished" | "remote_attempt_already_finished" | "remote_execution_cancel_requested" | "draft_exists" | "draft_changed" | "local_run_authorization_exists" | "organization_name_taken" | "organization_creation_client_profile" | "organization_creation_requires_request" | "empty_organization_limit_reached" | "organization_request_not_available" | "organization_request_not_pending" | "organization_request_own" | "organization_request_approver_without_identity" | "organization_request_responsible_not_eligible" | "organization_not_responsible" | "organization_work_in_progress" | "organization_blocked_by_nekkora" | "organization_state_conflict" | "license_unavailable" | "activation_worker_not_in_workspace" | "activation_automation_inactive" | "activation_without_workers" | "activation_renewal_not_applicable" | "client_invitation_internal_member" | "client_invitation_legacy_account" | "client_invitation_other_client" | "client_grant_exists" | "client_scope_unavailable" | "client_grant_widening_requires_request" | "organization_held" | "managed_environment_unavailable" | "managed_environment_machine_incompatible" | "managed_environment_base_not_installation" | "managed_environment_resolution_pending" | "managed_environment_resolution_not_current" | "managed_environment_lock_changed" | "managed_environment_not_authorized" | "managed_environment_changed" | "managed_environment_log_expired";
+            reason?: "workspace_name_taken" | "step_up_required" | "worker_limit_reached" | "license_already_assigned" | "automation_already_licensed" | "license_not_valid" | "license_automation_archived" | "license_ended" | "license_period_overlaps" | "license_period_already_ended" | "license_model_unchanged" | "license_preview_changed" | "license_required" | "license_expired" | "run_not_covered" | "capacity_pending_limit_reached" | "license_not_assigned" | "license_transfer_same_automation" | "license_transfer_work_in_progress" | "organization_responsible_not_found" | "organization_responsible_is_client" | "previous_agent_session_has_outcome" | "previous_agent_session_already_reconciled" | "license_transfer_requester_not_admin" | "remote_execution_unavailable" | "runtime_requirements_unresolved" | "runtime_requirements_changed" | "runtime_requirements_conflict" | "runtime_requirements_by_version" | "remote_authorization_missing" | "remote_authorization_revoked" | "remote_authorization_expired" | "remote_machine_not_enabled" | "remote_machine_paused" | "remote_machine_incompatible" | "remote_machine_busy" | "remote_machine_unconfirmed" | "remote_machine_finishing" | "remote_previous_processes_pending" | "remote_previous_result_unconfirmed" | "remote_attempt_not_unconfirmed" | "remote_attempt_already_reconciled" | "remote_requirements_not_declared" | "remote_requirements_conflict" | "remote_package_not_supported" | "remote_package_not_registered" | "remote_python_not_selected" | "remote_python_not_in_inventory" | "remote_dependency_check_too_soon" | "remote_dependency_check_closed" | "remote_result_unavailable" | "remote_attempt_not_finished" | "remote_attempt_already_finished" | "remote_execution_cancel_requested" | "draft_exists" | "draft_changed" | "local_run_authorization_exists" | "organization_name_taken" | "organization_creation_client_profile" | "organization_creation_requires_request" | "empty_organization_limit_reached" | "organization_request_not_available" | "organization_request_not_pending" | "organization_request_own" | "organization_request_approver_without_identity" | "organization_request_responsible_not_eligible" | "organization_not_responsible" | "organization_work_in_progress" | "organization_blocked_by_nekkora" | "organization_state_conflict" | "license_unavailable" | "activation_worker_not_in_workspace" | "activation_automation_inactive" | "activation_without_workers" | "activation_renewal_not_applicable" | "client_invitation_internal_member" | "client_invitation_legacy_account" | "client_invitation_other_client" | "client_grant_exists" | "client_scope_unavailable" | "client_grant_widening_requires_request" | "organization_held" | "managed_environment_unavailable" | "managed_environment_machine_incompatible" | "managed_environment_base_not_installation" | "managed_environment_resolution_pending" | "managed_environment_resolution_not_current" | "managed_environment_lock_changed" | "managed_environment_not_authorized" | "managed_environment_changed" | "managed_environment_log_expired" | "schedules_unavailable" | "schedule_invalid" | "schedule_not_activatable" | "schedule_changed";
         };
         /**
          * @description Permissoes de workspace (14): podem aparecer em allWorkspaces e em atribuicoes de workspace. client_share.request (071): pedir compartilhamento com pessoa externa (WORKSPACE_ADMIN).
@@ -4728,6 +4914,8 @@ export interface components {
             startedAt: string | null;
             /** Format: date-time */
             endedAt: string | null;
+            /** @description AGENDAMENTO-001: so em remote vinda de um agendamento (ausente = pedida por uma pessoa) */
+            schedule?: components["schemas"]["ActivityRef"];
         };
         ActivityPage: {
             items: components["schemas"]["ActivityItem"][];
@@ -5624,6 +5812,8 @@ export interface components {
             remoteExecutionAvailable?: boolean;
             /** @description AMBIENTE-PYTHON-001: a chave NEKKORA_AMBIENTE_GERENCIADO ligada e a execucao remota disponivel. Ausente: indisponivel. */
             managedEnvironmentAvailable?: boolean;
+            /** @description AGENDAMENTO-001: a chave NEKKORA_AGENDAMENTOS ligada e a execucao remota disponivel. So indicacao para a tela; cada rota decide (404 schedules_unavailable). Ausente: indisponivel. */
+            schedulesAvailable?: boolean;
         };
         /**
          * @description PLATFORM-LICENCIAMENTO-001. licensed: a organizacao esta no modelo por licenca - a capacidade e tecnica (limites iguais para todas) e NAO depende da ativacao pela operacao; o que habilita uma automacao e a licenca. legacy: modelo anterior, em que a ativacao libera a capacidade. A tela usa para nao dizer "aguardando ativacao: nenhum Worker pode ser registrado" a quem ja pode registrar.
@@ -6089,6 +6279,18 @@ export interface components {
              * @enum {string}
              */
             environmentMode?: "PREPARED" | "MANAGED";
+            /** @description AGENDAMENTO-001: so quando a solicitacao veio de um AGENDAMENTO (ausente = pedida por uma pessoa). Solicitacao do agendador: nao e um clique de quem e responsavel. */
+            origin?: {
+                /** @enum {string} */
+                kind: "SCHEDULE";
+                /** Format: uuid */
+                scheduleId: string;
+                scheduleName: string;
+                /** Format: uuid */
+                occurrenceId: string;
+                /** Format: date-time */
+                scheduledFor: string;
+            };
             attempts: {
                 /** Format: uuid */
                 attemptId: string;
@@ -6899,6 +7101,212 @@ export interface components {
                 purged?: boolean;
             }[];
             nextCursor: string | null;
+        };
+        ScheduleOccurrenceAt: {
+            /**
+             * Format: date-time
+             * @description O instante em UTC
+             */
+            at: string;
+            /** @description Data e horario locais (AAAA-MM-DDTHH:MM) no fuso timeZone */
+            localDateTime: string;
+            /** @description Fuso IANA do agendamento */
+            timeZone: string;
+            /** @description O horario local nao existe neste dia (mudanca de horario): a ocorrencia sera pulada e registrada */
+            nonexistentLocalTime: boolean;
+        };
+        /** @enum {string} */
+        ScheduleWeekday: "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
+        ScheduleInput: {
+            /** @description Obrigatorio (1 a 80) */
+            name?: string;
+            /**
+             * Format: uuid
+             * @description Uma versao PUBLICADA especifica; publicar outra nao muda o agendamento
+             */
+            automationVersionId?: string;
+            /** Format: uuid */
+            agentId?: string;
+            /** @enum {string} */
+            environmentMode?: "PREPARED" | "MANAGED";
+            /** @enum {string} */
+            recurrence?: "ONCE" | "DAILY" | "WEEKLY";
+            /**
+             * Format: date
+             * @description So em ONCE
+             */
+            date?: string | null;
+            /** @description So em WEEKLY; pelo menos um */
+            weekdays?: components["schemas"]["ScheduleWeekday"][] | null;
+            time?: string;
+            /** @description Identificador IANA (ex.: America/Sao_Paulo); deslocamento fixo e recusado */
+            timeZone?: string;
+            /** @description So na criacao: situacao inicial (padrao: ativo) */
+            active?: boolean | null;
+            /** @description So na edicao (obrigatorio) */
+            expectedRevision?: number | null;
+        };
+        ScheduleProblem: {
+            /** @enum {string} */
+            field: "body" | "name" | "recurrence" | "date" | "weekdays" | "time" | "timeZone" | "automationVersionId" | "agentId" | "environmentMode" | "python";
+            /** @description REQUIRED, INVALID, TOO_LONG, IN_PAST, NOT_PUBLISHED, NOT_ELIGIBLE, MANAGED_UNAVAILABLE, MANAGED_NOT_AUTHORIZED, MANAGED_STALE, REMOTE_EXECUTION_UNAVAILABLE, ORGANIZATION_HELD, LICENSE_REQUIRED, LICENSE_EXPIRED ou um item de missing da maquina (AUTHORIZATION_MISSING, PYTHON_NOT_SELECTED...) */
+            code: string;
+        };
+        SchedulePreview: {
+            valid: boolean;
+            problems: components["schemas"]["ScheduleProblem"][];
+            /** @description Impedem uma ocorrencia AGORA, nao o agendamento (MACHINE_BUSY...) */
+            warnings: string[];
+            nextOccurrence: components["schemas"]["ScheduleOccurrenceAt"] | null;
+            versionNumber: number | null;
+            agentName: string | null;
+            pythonVersion: string | null;
+            /** @description D5: atraso maximo do processamento normal */
+            toleranceSeconds: number;
+            /** @description D5: ate quanto depois do horario previsto a maquina pode buscar a oferta; nao garante o inicio exato */
+            offerMinutes: number;
+        };
+        ScheduleConfiguration: {
+            revision: number;
+            /** @enum {string} */
+            recurrence: "ONCE" | "DAILY" | "WEEKLY";
+            /** Format: date */
+            date: string | null;
+            weekdays: components["schemas"]["ScheduleWeekday"][] | null;
+            time: string;
+            timeZone: string;
+            /** Format: uuid */
+            automationVersionId: string;
+            versionNumber: number;
+            /** Format: uuid */
+            agentId: string;
+            agentName: string;
+            /** @enum {string} */
+            environmentMode: "PREPARED" | "MANAGED";
+            pythonVersion: string;
+            /** Format: uuid */
+            managedAuthorizationId: string | null;
+            /** Format: date-time */
+            savedAt: string;
+            /** Format: uuid */
+            savedByMembershipId: string;
+            savedByName: string;
+        };
+        Schedule: {
+            /** Format: uuid */
+            scheduleId: string;
+            /** Format: uuid */
+            workspaceId: string;
+            /** Format: uuid */
+            automationId: string;
+            name: string;
+            /** @enum {string} */
+            state: "ACTIVE" | "PAUSED" | "ENDED" | "DELETED";
+            /**
+             * @description RESPONSIBLE_UNAUTHORIZED e REVIEW_REQUIRED sao pausas automaticas: outra pessoa autorizada assume e/ou revisa e reativa explicitamente
+             * @enum {string|null}
+             */
+            pauseReason: "PERSON" | "RESPONSIBLE_UNAUTHORIZED" | "REVIEW_REQUIRED" | null;
+            pauseDetail: string | null;
+            responsible: {
+                /** Format: uuid */
+                membershipId: string;
+                displayName: string;
+                /** Format: date-time */
+                since: string;
+                /** @description Ainda tem as duas permissoes no ambiente e vinculo ativo */
+                authorized: boolean;
+            };
+            configuration: components["schemas"]["ScheduleConfiguration"];
+            nextOccurrence: components["schemas"]["ScheduleOccurrenceAt"] | null;
+            /** @description D7: o Python ou o aceite mudou desde que a configuracao foi salva; o disparo esta impedido ate alguem revisar e salvar */
+            review: ("PYTHON_CHANGED" | "ACCEPTANCE_CHANGED")[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description Quem esta lendo pode gerenciar (so indicacao; cada rota decide) */
+            canManage: boolean;
+        };
+        AutomationSchedules: {
+            /** Format: uuid */
+            automationId: string;
+            automationName: string;
+            /** Format: uuid */
+            workspaceId: string;
+            workspaceName: string;
+            canManage: boolean;
+            cannotCreate: ("NO_PUBLISHED_VERSION" | "NO_ELIGIBLE_MACHINE")[];
+            items: components["schemas"]["Schedule"][];
+        };
+        ScheduleAutomationSummary: {
+            /** Format: uuid */
+            automationId: string;
+            automationName: string;
+            /** Format: uuid */
+            workspaceId: string;
+            workspaceName: string;
+            active: number;
+            paused: number;
+            nextOccurrence: components["schemas"]["ScheduleOccurrenceAt"] | null;
+            canManage: boolean;
+            cannotCreate: ("NO_PUBLISHED_VERSION" | "NO_ELIGIBLE_MACHINE")[];
+        };
+        ScheduleOccurrence: {
+            /** Format: uuid */
+            occurrenceId: string;
+            /** Format: date-time */
+            scheduledFor: string;
+            timeZone: string;
+            localDateTime: string;
+            /**
+             * Format: date-time
+             * @description Quando a Platform tratou a ocorrencia
+             */
+            processedAt: string;
+            /**
+             * @description REQUESTED = solicitacao criada (nao e "execucao concluida": o andamento esta em execution.state)
+             * @enum {string}
+             */
+            outcome: "REQUESTED" | "NOT_STARTED";
+            /** @description NOT_STARTED: MISSED, OVERLAP, NONEXISTENT_LOCAL_TIME, RESPONSIBLE_UNAUTHORIZED, ORGANIZATION_HELD, PYTHON_CHANGED, ACCEPTANCE_CHANGED, CONDITIONS_CHANGED ou o motivo da recusa da solicitacao (REMOTE_MACHINE_BUSY, LICENSE_REQUIRED, REMOTE_AUTHORIZATION_MISSING...) */
+            reason: string | null;
+            detail: string | null;
+            execution: {
+                /** Format: uuid */
+                remoteExecutionId: string;
+                state: components["schemas"]["RemoteAttemptState"];
+            } | null;
+            revision: number;
+            versionNumber: number;
+            agentName: string;
+            /** @enum {string} */
+            environmentMode: "PREPARED" | "MANAGED";
+            /** Format: uuid */
+            responsibleMembershipId: string;
+        };
+        ScheduleOccurrencePage: {
+            items: components["schemas"]["ScheduleOccurrence"][];
+            /** Format: date-time */
+            nextBefore: string | null;
+        };
+        ScheduleEvent: {
+            /** Format: uuid */
+            eventId: string;
+            /** @enum {string} */
+            act: "CREATED" | "EDITED" | "PAUSED" | "RESUMED" | "DELETED" | "RESPONSIBILITY_TAKEN" | "AUTO_PAUSED" | "ENDED";
+            /** Format: date-time */
+            at: string;
+            /**
+             * Format: uuid
+             * @description Nulo = o agendador (atos automaticos)
+             */
+            actorMembershipId: string | null;
+            actorName: string | null;
+            revision: number;
+            details: {
+                [key: string]: unknown;
+            };
         };
     };
     responses: {
@@ -14170,6 +14578,389 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listScheduleAutomations: {
+        parameters: {
+            query?: {
+                q?: string;
+                workspaceId?: string;
+            };
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Automacoes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ScheduleAutomationSummary"][];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listAutomationSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                automation: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Agendamentos */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationSchedules"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                automation: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    previewSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                automation: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description Previa */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchedulePreview"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                schedule: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Agendamento */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    updateSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                schedule: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description Editado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                schedule: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Excluido */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    pauseSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                schedule: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pausado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    resumeSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                schedule: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ativo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    takeScheduleResponsibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                schedule: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Responsavel trocado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Schedule"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listScheduleOccurrences: {
+        parameters: {
+            query?: {
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                schedule: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ocorrencias */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScheduleOccurrencePage"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listScheduleEvents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                schedule: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Trilha */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ScheduleEvent"][];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["RateLimited"];
             503: components["responses"]["ServiceUnavailable"];
         };
