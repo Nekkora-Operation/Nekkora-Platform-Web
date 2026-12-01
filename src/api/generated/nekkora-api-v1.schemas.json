@@ -1,5 +1,5 @@
 {
-  "openapiSha256": "448e914639cde22a0481ff43db4ebf5716276f405e10275392482629488e32e5",
+  "openapiSha256": "a099f8ed789671607f6b5506a7489a8c115f107f391ebee502d428d779d2c16a",
   "schemas": {
     "Error": {
       "type": "object",
@@ -7088,7 +7088,8 @@
         "nextAfter",
         "closure",
         "retentionLoss",
-        "expiration"
+        "expiration",
+        "availability"
       ],
       "properties": {
         "attemptId": {
@@ -7258,6 +7259,61 @@
               "minimum": 0
             }
           }
+        },
+        "availability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "days",
+            "startsAt",
+            "deliveryEnd",
+            "availableUntil"
+          ],
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "EXPIRED",
+                "SCHEDULED",
+                "INCOMPLETE_DELIVERY",
+                "WAITING_DELIVERY",
+                "UNCERTAIN",
+                "NO_RETENTION"
+              ]
+            },
+            "days": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "startsAt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "deliveryEnd": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "CLOSED",
+                "LOSS_NOTICE",
+                "LINK_ENDED",
+                "NO_PROGRESS",
+                null
+              ]
+            },
+            "availableUntil": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            }
+          }
         }
       }
     },
@@ -7269,7 +7325,8 @@
         "items",
         "closure",
         "retentionLoss",
-        "expiration"
+        "expiration",
+        "availability"
       ],
       "properties": {
         "attemptId": {
@@ -7409,6 +7466,61 @@
             "items": {
               "type": "integer",
               "minimum": 0
+            }
+          }
+        },
+        "availability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "days",
+            "startsAt",
+            "deliveryEnd",
+            "availableUntil"
+          ],
+          "properties": {
+            "state": {
+              "type": "string",
+              "enum": [
+                "EXPIRED",
+                "SCHEDULED",
+                "INCOMPLETE_DELIVERY",
+                "WAITING_DELIVERY",
+                "UNCERTAIN",
+                "NO_RETENTION"
+              ]
+            },
+            "days": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "startsAt": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
+            },
+            "deliveryEnd": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "enum": [
+                "CLOSED",
+                "LOSS_NOTICE",
+                "LINK_ENDED",
+                "NO_PROGRESS",
+                null
+              ]
+            },
+            "availableUntil": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "date-time"
             }
           }
         }
