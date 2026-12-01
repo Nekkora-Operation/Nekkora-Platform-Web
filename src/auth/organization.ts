@@ -36,6 +36,9 @@ export const orgPath = {
   /** F5: leituras de detalhe (os identificadores vão codificados no caminho). */
   execution: (org: string, id: string) => `/o/${org}/execucoes/${encodeURIComponent(id)}`,
   workspaces: (org: string) => `/o/${org}/workspaces`,
+  /** AGENDAMENTO-001: a página Agendamentos e os agendamentos de uma automação. */
+  schedules: (org: string) => `/o/${org}/agendamentos`,
+  automationSchedules: (org: string, automationId: string) => `/o/${org}/agendamentos/${encodeURIComponent(automationId)}`,
   workspace: (org: string, id: string) => `/o/${org}/workspaces/${encodeURIComponent(id)}`,
   automation: (org: string, id: string) => `/o/${org}/automacoes/${encodeURIComponent(id)}`,
   /** T04: criar automação (só o nome, ou com a primeira versão e o ZIP). */

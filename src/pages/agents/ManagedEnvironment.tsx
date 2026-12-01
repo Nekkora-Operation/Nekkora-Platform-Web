@@ -602,10 +602,19 @@ export function RevokeManagedDialog({
 }
 
 /** Escolha do ambiente na solicitação: só com aceite vigente; o Python preparado vem SEMPRE marcado. */
-export function EnvironmentModeChoice({ value, onChange }: { value: EnvironmentMode; onChange: (m: EnvironmentMode) => void }) {
+export function EnvironmentModeChoice({
+  value,
+  onChange,
+  legend = 'Ambiente desta execução',
+}: {
+  value: EnvironmentMode;
+  onChange: (m: EnvironmentMode) => void;
+  /** AGENDAMENTO-001: o mesmo controle no formulário do agendamento ("Ambiente Python"). */
+  legend?: string;
+}) {
   return (
     <RadioGroup
-      legend="Ambiente desta execução"
+      legend={legend}
       value={value}
       onChange={(v) => onChange(v === 'MANAGED' ? 'MANAGED' : 'PREPARED')}
       options={[

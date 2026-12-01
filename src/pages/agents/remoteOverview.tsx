@@ -114,7 +114,19 @@ export function RemoteExecutionPage() {
               { key: 'automacao', term: 'Automação', description: <RouteLink to={orgPath.automation(org, x.automationId)}>{x.automationName ?? x.automationId}</RouteLink> },
               { key: 'versao', term: 'Versão', description: <RouteLink to={orgPath.version(org, x.automationVersionId)}>{`versão ${x.versionNumber}`}</RouteLink> },
               { key: 'workspace', term: 'Ambiente de trabalho', description: <RouteLink to={orgPath.workspace(org, x.workspaceId)}>{x.workspaceName ?? x.workspaceId}</RouteLink> },
-              { key: 'origem', term: 'Origem', description: REMOTE_ORIGIN },
+              {
+                key: 'origem',
+                term: 'Origem',
+                // AGENDAMENTO-001: solicitada pelo agendador (não é um clique de quem é responsável), com o caminho de volta
+                description: x.origin ? (
+                  <>
+                    Agendamento ·{' '}
+                    <RouteLink to={orgPath.automationSchedules(org, x.automationId)}>{x.origin.scheduleName}</RouteLink>
+                  </>
+                ) : (
+                  REMOTE_ORIGIN
+                ),
+              },
               { key: 'solicitada', term: 'Solicitada em', description: <DateTimeText iso={x.requestedAt} /> },
               { key: 'cancelamento', term: 'Cancelamento pedido', description: x.cancelRequestedAt ? <DateTimeText iso={x.cancelRequestedAt} /> : 'não' },
               { key: 'tentativas', term: 'Tentativas', description: x.attempts.length },

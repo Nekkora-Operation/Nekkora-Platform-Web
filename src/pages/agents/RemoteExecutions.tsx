@@ -722,6 +722,8 @@ export function RemoteExecutions({
                 {last?.processes === 'UNCERTAIN' && <Badge tone="warning">Ocupação incerta</Badge>}
                 <Text variant="body-sm" color="secondary">
                   Solicitada em <DateTimeText iso={x.requestedAt} />
+                  {/* AGENDAMENTO-001: pelo agendador, não por um clique da pessoa responsável */}
+                  {x.origin && <> · Agendamento {x.origin.scheduleName}</>}
                 </Text>
               </div>
               {x.state === 'QUEUED' && x.waitingForSlot && (
