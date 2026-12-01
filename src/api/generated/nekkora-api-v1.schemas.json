@@ -1,5 +1,5 @@
 {
-  "openapiSha256": "3b75fd5b7d503ce20aa3900a3af215a413b4fb1d64e4e5f48dc0edca9d37386b",
+  "openapiSha256": "d5e9fef9ae829f828a0482ac60522c4e26780e37dbb7dec4165ad5c7f852a476",
   "schemas": {
     "Error": {
       "type": "object",
@@ -55,6 +55,8 @@
             "remote_execution_unavailable",
             "runtime_requirements_unresolved",
             "runtime_requirements_changed",
+            "runtime_requirements_conflict",
+            "runtime_requirements_by_version",
             "remote_authorization_missing",
             "remote_authorization_revoked",
             "remote_authorization_expired",
@@ -8453,42 +8455,7 @@
             "object",
             "null"
           ],
-          "required": [
-            "revision",
-            "source",
-            "dependencies",
-            "contentSha256",
-            "declaredAt"
-          ],
-          "properties": {
-            "revision": {
-              "type": "integer",
-              "minimum": 1
-            },
-            "source": {
-              "type": "string",
-              "enum": [
-                "PACKAGE",
-                "FILE",
-                "TEXT",
-                "NONE_CONFIRMED"
-              ]
-            },
-            "dependencies": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            },
-            "contentSha256": {
-              "type": "string",
-              "pattern": "^[0-9a-f]{64}$"
-            },
-            "declaredAt": {
-              "type": "string",
-              "format": "date-time"
-            }
-          }
+          "$ref": "#/components/schemas/RuntimeRequirementsDeclared"
         },
         "published": {
           "type": [
@@ -8556,6 +8523,457 @@
               "type": "boolean"
             }
           }
+        }
+      }
+    },
+    "RuntimeRequirementsDeclared": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "revision",
+        "source",
+        "dependencies",
+        "contentSha256",
+        "declaredAt",
+        "scope",
+        "items"
+      ],
+      "properties": {
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "PACKAGE",
+            "FILE",
+            "TEXT",
+            "NONE_CONFIRMED",
+            "COMPOSED"
+          ]
+        },
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "contentSha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "declaredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "VERSION",
+            "AUTOMATION"
+          ]
+        },
+        "automationVersionId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/RuntimeRequirementItem"
+          }
+        }
+      }
+    },
+    "RuntimeRequirementLine": {
+      "type": "object",
+      "required": [
+        "number",
+        "text",
+        "kind",
+        "problem"
+      ],
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "text": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "EXACT",
+            "DUPLICATE",
+            "CONFLICT",
+            "RANGE",
+            "NO_VERSION",
+            "MARKER",
+            "REMOTE",
+            "LOCAL_PATH",
+            "INCLUDE",
+            "OPTION",
+            "HASH",
+            "UNKNOWN"
+          ]
+        },
+        "problem": {
+          "type": "boolean"
+        },
+        "dependency": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "RuntimeRequirementsEffective": {
+      "type": "object",
+      "required": [
+        "dependencies",
+        "conflicts",
+        "resolved"
+      ],
+      "properties": {
+        "dependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/RuntimeRequirementsConflict"
+          }
+        },
+        "resolved": {
+          "type": "boolean"
+        }
+      }
+    },
+    "RuntimeRequirementItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dependency",
+        "origin"
+      ],
+      "properties": {
+        "dependency": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "PACKAGE_FILE",
+            "IMPORT",
+            "MANUAL",
+            "AUTOMATION"
+          ]
+        }
+      }
+    },
+    "RuntimeRequirementsConflict": {
+      "type": "object",
+      "required": [
+        "name",
+        "published",
+        "declared"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "published": {
+          "type": "string"
+        },
+        "declared": {
+          "type": "string"
+        }
+      }
+    },
+    "VersionRuntimeRequirementsDeclaration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "items"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/components/schemas/RuntimeRequirementItem"
+          }
+        },
+        "expectedRevision": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "VersionRuntimeRequirements": {
+      "type": "object",
+      "required": [
+        "automationId",
+        "automationVersionId",
+        "versionNumber",
+        "versionStatus",
+        "hasPackage",
+        "packageDependencies",
+        "packageFile",
+        "declared",
+        "effective",
+        "acceptedMachines"
+      ],
+      "properties": {
+        "automationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "automationVersionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "versionNumber": {
+          "type": "integer"
+        },
+        "versionStatus": {
+          "type": "string",
+          "enum": [
+            "DRAFT",
+            "PUBLISHED",
+            "ARCHIVED"
+          ]
+        },
+        "hasPackage": {
+          "type": "boolean"
+        },
+        "packageDependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "packageFile": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "status",
+            "sha256",
+            "lines",
+            "dependencies",
+            "resolved",
+            "truncated",
+            "notInList",
+            "conflicts"
+          ],
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "FOUND",
+                "ABSENT",
+                "TOO_LARGE",
+                "UNREADABLE",
+                "NOT_READ"
+              ]
+            },
+            "sha256": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "lines": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RuntimeRequirementLine"
+              }
+            },
+            "dependencies": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "resolved": {
+              "type": "boolean"
+            },
+            "truncated": {
+              "type": "boolean"
+            },
+            "notInList": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "conflicts": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/RuntimeRequirementsConflict"
+              }
+            }
+          }
+        },
+        "declared": {
+          "$ref": "#/components/schemas/RuntimeRequirementsDeclared"
+        },
+        "effective": {
+          "$ref": "#/components/schemas/RuntimeRequirementsEffective"
+        },
+        "acceptedMachines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "agentId",
+              "name"
+            ],
+            "properties": {
+              "agentId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "RuntimeRequirementsPreviewRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "current",
+        "text",
+        "mode",
+        "origin"
+      ],
+      "properties": {
+        "current": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/components/schemas/RuntimeRequirementItem"
+          }
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 262144
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "ADD",
+            "REPLACE"
+          ]
+        },
+        "origin": {
+          "type": "string",
+          "enum": [
+            "IMPORT",
+            "MANUAL",
+            "PACKAGE_FILE"
+          ]
+        }
+      }
+    },
+    "RuntimeRequirementsPreview": {
+      "type": "object",
+      "required": [
+        "lines",
+        "items",
+        "resolved"
+      ],
+      "properties": {
+        "lines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "number",
+              "text",
+              "kind",
+              "dependency",
+              "outcome",
+              "conflictsWith"
+            ],
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "text": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "EXACT",
+                  "DUPLICATE",
+                  "CONFLICT",
+                  "RANGE",
+                  "NO_VERSION",
+                  "MARKER",
+                  "REMOTE",
+                  "LOCAL_PATH",
+                  "INCLUDE",
+                  "OPTION",
+                  "HASH",
+                  "UNKNOWN"
+                ]
+              },
+              "dependency": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "ADDED",
+                  "ALREADY_IN_PACKAGE",
+                  "ALREADY_LISTED",
+                  "CONFLICT_PACKAGE",
+                  "CONFLICT_LISTED",
+                  "INVALID"
+                ]
+              },
+              "conflictsWith": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/RuntimeRequirementItem"
+          }
+        },
+        "resolved": {
+          "type": "boolean"
         }
       }
     },
@@ -19723,6 +20141,156 @@
           "contentType": "application/json",
           "schema": {
             "$ref": "#/components/schemas/RuntimeRequirementsAnalysis"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "getVersionRuntimeRequirements": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/automation-versions/{version}/runtime-requirements",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/VersionRuntimeRequirements"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "declareVersionRuntimeRequirements": {
+      "method": "PUT",
+      "path": "/api/v1/o/{org}/automation-versions/{version}/runtime-requirements",
+      "responses": {
+        "201": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/VersionRuntimeRequirements"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "409": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "previewVersionRuntimeRequirements": {
+      "method": "POST",
+      "path": "/api/v1/o/{org}/automation-versions/{version}/runtime-requirements/preview",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/RuntimeRequirementsPreview"
           }
         },
         "400": {

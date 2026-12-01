@@ -27,6 +27,7 @@ import { RemoteUnavailableNotice, useRemoteExecutionAvailable } from '../../comp
 import { DateTimeText, LoadErrorState, NotFoundState, PageHeader, isMissing } from './shared';
 import { compareTechnical, PublishSummary, type Reviewed } from './PublishSummary';
 import { DownloadPackage } from './DownloadPackage';
+import { VersionDependencies } from './VersionDependencies';
 import { uploadOutcome } from './uploadOutcome';
 import { checkCommand, draftRefusal, mib, PackageBrief } from './draftPackage';
 import './shared.css';
@@ -452,6 +453,14 @@ export function VersionPage() {
           </Card>
         </section>
       )}
+
+      {/* AMBIENTE-PYTHON-002: Enviar pacote -> Conferir dependencias -> Autorizar preparo na maquina -> Executar */}
+      <VersionDependencies
+        versionId={versionId}
+        versionNumber={data.versionNumber}
+        packageSha={art?.sha256 ?? null}
+        canManage={can('automation.manage')}
+      />
 
       {draft && can('automation.publish') && (
         <section className="pw-prod__section" aria-labelledby="publicar-titulo">

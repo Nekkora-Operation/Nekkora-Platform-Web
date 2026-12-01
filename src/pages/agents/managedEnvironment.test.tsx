@@ -7,7 +7,6 @@ import { fakeLocks } from '../../test/fakeLocks';
 import { renderApp } from '../../test/render';
 import { RouteApi } from '../../test/routeApi';
 import { MANAGED, MANAGED_REQUEST_REFUSAL, STALE_REASON, deriveManagedSteps, normalizeName } from './ManagedEnvironment';
-import { MANAGED_REDECLARE_TEXT } from '../product/RuntimeRequirements';
 import type { RemoteAttempt } from '../../api/remoteExecutions';
 
 /**
@@ -386,12 +385,65 @@ describe('AMBIENTE-PYTHON-001: página da versão', () => {
     const s = await open();
     const d = await openManaged(s);
     const alert = await within(d).findByText(/a dependência pandas==2\.2\.3 falhou/);
+    expect(within(d).getByText('Incompatível com esta máquina')).toBeInTheDocument();
     expect(alert).toHaveTextContent('não há pacote compilado (wheel) compatível com Python 3.13.0 nesta máquina');
     expect(alert).toHaveTextContent('No matching distribution found');
     expect(alert).toHaveTextContent('Nada foi autorizado.');
     expect(within(d).queryByRole('table')).toBeNull();
     expect(within(d).queryByRole('checkbox')).toBeNull();
     expect(within(d).getByRole('button', { name: MANAGED.CONFIRM })).toBeDisabled();
+  });
+
+  it('AMBIENTE-PYTHON-002: nova lista que falha com aceite vigente: a falha e o aceite que continua valendo aparecem separados, sem "Nada foi autorizado"', async () => {
+    candidates = [managedCandidate('CURRENT')];
+    api.on('GET', MENV, 'getManagedEnvironment', {
+      status: 200,
+      body: managedEnv({
+        resolution: resolution({
+          outcome: 'NOT_RESOLVED',
+          lock: null,
+          lockSha256: null,
+          failure: { requirement: 'requests==99.0.0', phase: 'NOT_FOUND', summary: 'O índice não tem a versão 99.0.0 de requests.' },
+        }),
+        authorization: {
+          authorizationId: MAUTH,
+          status: 'CURRENT',
+          staleReasons: [],
+          lockSha256: 'f'.repeat(64),
+          packages: 2,
+          checks: [],
+          grantedAt: T,
+          requirementsRevision: 2,
+        },
+      }),
+    });
+    const s = await open();
+    const d = await openManaged(s);
+    const failure = await within(d).findByText(/a dependência requests==99\.0\.0 falhou/);
+    expect(failure).toHaveTextContent('o projeto ou a versão pedida não existe no PyPI público');
+    expect(failure).toHaveTextContent('O índice não tem a versão 99.0.0 de requests.');
+    expect(failure).not.toHaveTextContent('Nada foi autorizado.');
+    expect(within(d).getByText('Versão não encontrada')).toBeInTheDocument();
+    expect(within(d).queryByText('Incompatível com esta máquina')).toBeNull();
+    const keeps = within(d).getByText(/continua valendo: as execuções no ambiente por execução seguem com a lista aceita/);
+    expect(keeps.closest('[role="alert"], [role="status"], .nk-alert, div')).not.toBe(failure.closest('div'));
+    expect(within(d).getByText('O aceite anterior continua valendo')).toBeInTheDocument();
+  });
+
+  it('AMBIENTE-PYTHON-002: causa não determinada diz isso, sem inventar um motivo', async () => {
+    candidates = [managedCandidate('NONE')];
+    api.on('GET', MENV, 'getManagedEnvironment', {
+      status: 200,
+      body: managedEnv({
+        resolution: resolution({ outcome: 'NOT_RESOLVED', lock: null, lockSha256: null, failure: { requirement: 'x==1', phase: 'OTHER', summary: 'Não foi possível determinar por que x==1 não pôde ser resolvida.' } }),
+      }),
+    });
+    const s = await open();
+    const d = await openManaged(s);
+    const failure = await within(d).findByText(/a dependência x==1 falhou/);
+    expect(failure).toHaveTextContent('não foi possível determinar a causa');
+    expect(failure).toHaveTextContent('Nada foi autorizado.');
+    expect(within(d).getByText('Lista não gerada')).toBeInTheDocument();
   });
 
   it('o Python escolhido é um venv: explica que a base precisa ser uma instalação e não deixa gerar', async () => {
@@ -547,7 +599,11 @@ describe('AMBIENTE-PYTHON-001: página da versão', () => {
       ),
     ).toBeInTheDocument();
     const steps = within(tentativas).getByRole('list', { name: /Etapas da tentativa 1/ });
-    const items = within(steps).getAllByRole('listitem');
+    // AMBIENTE-PYTHON-002: a primeira etapa é "Aguardando a máquina"; as do ambiente vêm depois
+    const all = within(steps).getAllByRole('listitem');
+    expect(all[0]).toHaveTextContent('Aguardando a máquina');
+    expect(all[0]).toHaveTextContent('Concluída');
+    const items = all.slice(1);
     expect(items[0]).toHaveTextContent('Concluída');
     expect(items[0]).toHaveTextContent('Preparando ambiente');
     expect(items[1]).toHaveTextContent('Falhou');
@@ -578,6 +634,43 @@ describe('AMBIENTE-PYTHON-001: detalhe da execução remota', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Registro do preparo' }));
     expect(await screen.findByText(/Registro do preparo: removido após 30 dias/)).toBeInTheDocument();
   });
+
+  it('AMBIENTE-PYTHON-002: no cartão da versão, "Enviando resultados" segue a entrega CONFIRMADA: com resultados pendentes fica em andamento; fechada, concluída', async () => {
+    executions = [
+      execution(
+        [
+          attempt({
+            state: 'SUCCEEDED',
+            exitCode: 0,
+            receivedAt: '2026-11-10T10:00:06Z',
+            startedAt: '2026-11-10T10:01:00Z',
+            endedAt: '2026-11-10T10:02:00Z',
+            environment: environment({ stages: [{ stage: 'ENV_CREATING', at: '2026-11-10T10:00:07Z' }, { stage: 'DEPS_INSTALLING', at: '2026-11-10T10:00:15Z' }] }),
+          }),
+        ],
+        { environmentMode: 'MANAGED' },
+      ),
+    ];
+    const closedAt = '2026-11-10T10:02:05Z';
+    let entregue = false;
+    api.on('GET', new RegExp(`/attempts/${ATT}/logs(\\?.*)?$`), 'listRemoteAttemptLogs', () => ({
+      status: 200,
+      body: { attemptId: ATT, items: [], total: 0, automationLines: 0, systemLines: 0, nextAfter: null, closure: { lines: 0, droppedLines: 0, closedAt }, retentionLoss: null, expiration: null },
+    }));
+    api.on('GET', new RegExp(`/attempts/${ATT}/results$`), 'listRemoteAttemptResults', () => ({
+      status: 200,
+      body: { attemptId: ATT, items: [], closure: entregue ? { sent: 1, skippedByLimit: 0, closedAt } : null, retentionLoss: null, expiration: null },
+    }));
+    await open();
+    const steps = await screen.findByRole('list', { name: /Etapas da tentativa 1/ }, SLOW);
+    const envio = () => within(steps).getAllByRole('listitem')[4];
+    // o processo terminou, mas os resultados ainda não foram confirmados: não é "concluída"
+    await waitFor(() => expect(envio()).toHaveTextContent(/Em andamento.*Enviando resultados.*não confirmados pela Platform/), SLOW);
+    // a máquina volta e fecha o envio: a próxima conferência (5 s) conclui a etapa
+    entregue = true;
+    await waitFor(() => expect(envio()).toHaveTextContent(/Concluída.*Enviando resultados/), { timeout: 12_000 });
+    expect(envio()).not.toHaveTextContent('não confirmados');
+  }, 20_000);
 
   it('registro do preparo disponível: mostrado como texto; tentativa concluída com o envio fechado tem as quatro etapas concluídas', async () => {
     const done = attempt({
@@ -639,7 +732,20 @@ describe('AMBIENTE-PYTHON-001: detalhe da execução remota', () => {
 describe('AMBIENTE-PYTHON-001: derivação das etapas', () => {
   const base = (over: Partial<RemoteAttempt>): RemoteAttempt => ({ ...(attempt() as unknown as RemoteAttempt), ...over });
   const env = (over: Row = {}) => environment(over) as unknown as RemoteAttempt['environment'];
-  const statuses = (a: RemoteAttempt, d: 'done' | 'pending' | 'unknown' = 'unknown') => deriveManagedSteps(a, d).map((s) => s.status);
+  // as quatro etapas do ambiente (a de espera pela máquina tem o próprio teste)
+  const statuses = (a: RemoteAttempt, d: 'done' | 'pending' | 'unknown' = 'unknown') =>
+    deriveManagedSteps(a, d)
+      .filter((s) => s.key !== 'wait')
+      .map((s) => s.status);
+  const waiting = (a: RemoteAttempt) => deriveManagedSteps(a).find((s) => s.key === 'wait')!.status;
+
+  it('AMBIENTE-PYTHON-002: "Aguardando a máquina" até ela receber; concluída ao receber; interrompida se a tentativa acabar antes', () => {
+    expect(waiting(base({ state: 'QUEUED', environment: env() }))).toBe('current');
+    expect(waiting(base({ state: 'OFFERED', environment: env() }))).toBe('current');
+    expect(waiting(base({ state: 'RECEIVED', receivedAt: T, environment: env() }))).toBe('done');
+    expect(waiting(base({ state: 'PREPARING', environment: env({ stages: [{ stage: 'ENV_CREATING', at: T }] }) }))).toBe('done');
+    expect(waiting(base({ state: 'EXPIRED', environment: env() }))).toBe('stopped');
+  });
 
   it('na fila: todas aguardando; criando: a primeira em andamento', () => {
     expect(statuses(base({ environment: env() }))).toEqual(['pending', 'pending', 'pending', 'pending']);
@@ -656,7 +762,8 @@ describe('AMBIENTE-PYTHON-001: derivação das etapas', () => {
     expect(statuses(base({ state: 'RUNNING', startedAt: T, environment: env({ stages, report }) }))).toEqual(['done', 'done', 'current', 'pending']);
     const ended = base({ state: 'FAILED', startedAt: T, endedAt: T, exitCode: 1, environment: env({ stages, report }) });
     expect(statuses(ended, 'pending')).toEqual(['done', 'done', 'done', 'current']);
-    expect(statuses(ended, 'unknown')).toEqual(['done', 'done', 'done', 'current']);
+    // o fim do processo não conclui o envio: sem como conferir, "sem confirmação"
+    expect(statuses(ended, 'unknown')).toEqual(['done', 'done', 'done', 'unconfirmed']);
     expect(statuses(ended, 'done')).toEqual(['done', 'done', 'done', 'done']);
     expect(deriveManagedSteps(ended)[3].at).toBe(T);
   });
@@ -699,31 +806,4 @@ describe('AMBIENTE-PYTHON-001: derivação das etapas', () => {
   });
 });
 
-describe('AMBIENTE-PYTHON-001: declaração de dependências', () => {
-  const RR = `/api/v1/o/${ORG}/automations/${AUT}/runtime-requirements`;
-  const view = {
-    automationId: AUT,
-    declared: { revision: 3, source: 'TEXT', dependencies: ['requests==2.32.3'], contentSha256: SHA, declaredAt: T },
-    published: { automationVersionId: VERSION, versionNumber: 3, dependencies: [] },
-    effective: { dependencies: ['requests==2.32.3'], conflicts: [], resolved: true },
-  };
-  const openEditor = async () => {
-    renderApp(`/o/${ORG}/automacoes/${AUT}`);
-    fireEvent.click(await screen.findByRole('button', { name: 'Declarar de novo' }));
-  };
-
-  it('com a chave ligada, avisa que declarar de novo exige um novo aceite nas máquinas do ambiente por execução; sem ela, não', async () => {
-    api.on('GET', RR, 'getRuntimeRequirements', { status: 200, body: view });
-    api.on('GET', new RegExp(`/api/v1/o/${ORG}/automations/${AUT}/versions`), 'listAutomationVersions', { status: 200, body: { items: [], nextCursor: null } });
-    await openEditor();
-    expect(screen.getByText(MANAGED_REDECLARE_TEXT)).toBeInTheDocument();
-  });
-
-  it('sem a chave, a declaração fica como hoje', async () => {
-    managedOn = false;
-    api.on('GET', RR, 'getRuntimeRequirements', { status: 200, body: view });
-    api.on('GET', new RegExp(`/api/v1/o/${ORG}/automations/${AUT}/versions`), 'listAutomationVersions', { status: 200, body: { items: [], nextCursor: null } });
-    await openEditor();
-    expect(screen.queryByText(MANAGED_REDECLARE_TEXT)).toBeNull();
-  });
-});
+// AMBIENTE-PYTHON-002: o aviso de novo aceite ao mudar as dependências fica na seção da versão (versionDependencies.test.tsx).

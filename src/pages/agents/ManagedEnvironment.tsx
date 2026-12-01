@@ -42,7 +42,7 @@ export const MANAGED = {
   OPEN: 'Ambiente por execução…',
   BACK: 'Voltar ao Python preparado',
   EXPLAIN:
-    'A cada execução, a máquina cria um ambiente Python temporário a partir da instalação do Python escolhida, instala nele as dependências abaixo e o apaga no fim. Nada é instalado no Python da máquina.',
+    'A cada execução, a máquina cria um ambiente Python temporário a partir da instalação do Python escolhida e instala nele as bibliotecas abaixo. O Python da máquina não é alterado. O ambiente temporário é apagado depois que a Platform confirma o resultado da execução.',
   ORIGIN: 'Só pacotes já compilados (wheels) do PyPI público (pypi.org). Outros índices, endereços, Git e caminhos locais não são usados.',
   NOT_COMPATIBLE:
     'O aplicativo desta máquina não oferece o ambiente por execução. Ela continua executando com o Python preparado, como hoje.',
@@ -66,6 +66,11 @@ export const MANAGED = {
   BROWSERS_LEGEND: 'Navegadores do Playwright que a máquina deve ter',
   BROWSERS_REQUIRED: 'Escolha ao menos um navegador.',
   CONFIRM: 'Autorizar o ambiente por execução',
+  KEEPS_ACCEPTANCE: (when: string) =>
+    `O aceite de ${when} continua valendo: as execuções no ambiente por execução seguem com a lista aceita. Só uma mudança nas dependências desta versão ou no Python escolhido pede um aceite novo.`,
+  NOTHING_AUTHORIZED: 'Nada foi autorizado.',
+  TECHNICAL: 'Detalhes técnicos: lista completa com hashes',
+  GLOBAL_UNTOUCHED: 'As bibliotecas são instaladas num ambiente temporário desta execução; o Python da máquina não é alterado.',
   ACK: (n: number, version: string, machine: string) =>
     `Autorizo instalar estes ${n} pacotes, a cada execução da ${version} na máquina ${machine}, num ambiente temporário.`,
   DONE: 'Ambiente por execução aceito. Ao solicitar, escolha "Ambiente por execução (aceito)": o Python preparado continua sendo o padrão.',
@@ -87,12 +92,27 @@ export const STALE_REASON: Record<string, string> = {
 export const RESOLUTION_PHASE: Record<string, (python: string) => string> = {
   NO_COMPATIBLE_WHEEL: (py) => `não há pacote compilado (wheel) compatível com Python ${py} nesta máquina`,
   RESOLUTION_CONFLICT: () => 'as dependências pedem versões incompatíveis entre si',
-  NOT_FOUND: () => 'a versão pedida não existe no PyPI público',
+  NOT_FOUND: () => 'o projeto ou a versão pedida não existe no PyPI público (o resumo da máquina diz qual)',
   INDEX_UNREACHABLE: () => 'a máquina não conseguiu acessar o PyPI público (rede, proxy ou firewall)',
   PIP_UNAVAILABLE: () => 'o pip deste Python não está disponível ou é anterior à versão 22.2',
   TIMEOUT: () => 'a máquina não terminou de calcular a lista dentro do tempo limite',
-  OTHER: () => 'a máquina informou outro erro (veja o resumo)',
+  OTHER: () => 'não foi possível determinar a causa com o que a máquina viu (veja o resumo)',
 };
+
+/**
+ * O título da falha da lista completa, pela CAUSA que a máquina apresentou (a fase), não só pelo desfecho: versão inexistente
+ * não é "incompatível". Sem causa determinada, "Lista não gerada".
+ */
+export const RESOLUTION_TITLE: Record<string, string> = {
+  NOT_FOUND: 'Versão não encontrada',
+  NO_COMPATIBLE_WHEEL: 'Incompatível com esta máquina',
+  RESOLUTION_CONFLICT: 'Dependências em conflito',
+  INDEX_UNREACHABLE: 'PyPI público inacessível',
+  PIP_UNAVAILABLE: 'pip indisponível neste Python',
+  TIMEOUT: 'Tempo esgotado ao gerar a lista',
+};
+export const resolutionFailureTitle = (failure: ManagedFailure | null | undefined): string =>
+  (failure?.phase && RESOLUTION_TITLE[failure.phase]) || 'Lista não gerada';
 
 /** Fases de falha do preparo (§1), em palavras. */
 export const PREPARE_PHASE: Record<string, (python: string) => string> = {
@@ -296,6 +316,11 @@ export function ManagedEnvironmentDialog({
       onUnauthenticated={onUnauthenticated}
     >
       <Stack gap={3}>
+        <Text>
+          <strong>Versão: </strong>
+          {versionLabel} · <strong>Máquina: </strong>
+          {candidate.agentName}
+        </Text>
         <Text>{MANAGED.EXPLAIN}</Text>
         <Text variant="body-sm" color="secondary">
           {MANAGED.ORIGIN}
@@ -390,9 +415,15 @@ export function ManagedEnvironmentDialog({
               </div>
               {r?.state === 'ANSWERED' && r.outcome === 'ENVIRONMENT_GONE' && <Alert tone="warning">{MANAGED.ENVIRONMENT_GONE}</Alert>}
               {r?.state === 'ANSWERED' && (r.outcome === 'INCOMPATIBLE' || r.outcome === 'NOT_RESOLVED') && (
-                <Alert tone="danger" title={r.outcome === 'INCOMPATIBLE' ? 'Incompatível com esta máquina' : 'Lista não gerada'}>
+                <Alert tone="danger" title={resolutionFailureTitle(r.failure)}>
                   {resolutionFailureText(r.failure, r.pythonVersion ?? env.basePython?.pythonVersion)}
-                  {r.failure?.summary ? ` Resumo da máquina: ${r.failure.summary}` : ''} Nada foi autorizado.
+                  {r.failure?.summary ? ` Resumo da máquina: ${r.failure.summary}` : ''}
+                  {env.authorization?.status === 'CURRENT' ? '' : ` ${MANAGED.NOTHING_AUTHORIZED}`}
+                </Alert>
+              )}
+              {r?.state === 'ANSWERED' && r.outcome !== 'RESOLVED' && env.authorization?.status === 'CURRENT' && (
+                <Alert tone="info" title="O aceite anterior continua valendo">
+                  {MANAGED.KEEPS_ACCEPTANCE(env.authorization.grantedAt ? new Date(env.authorization.grantedAt).toLocaleString('pt-BR') : 'antes')}
                 </Alert>
               )}
               {r && r.state !== 'PENDING' && !r.current && <Alert tone="warning">{MANAGED.NOT_CURRENT}</Alert>}
@@ -400,6 +431,21 @@ export function ManagedEnvironmentDialog({
 
             {lock && (
               <Stack gap={2}>
+                <Text>
+                  {(() => {
+                    const direct = lock.filter((i) => declared.has(normalizeName(i.name))).length;
+                    return `Resumo: ${direct} ${direct === 1 ? 'biblioteca declarada' : 'bibliotecas declaradas'} e ${lock.length - direct} ${
+                      lock.length - direct === 1 ? 'indireta' : 'indiretas'
+                    }. ${MANAGED.GLOBAL_UNTOUCHED}`;
+                  })()}
+                </Text>
+                {env.authorization?.status === 'STALE' && env.authorization.diff && (
+                  <Text variant="body-sm" color="secondary">
+                    Mudanças desde o aceite anterior: veja o aviso acima.
+                  </Text>
+                )}
+                <details className="pw-managed__technical">
+                  <summary>{MANAGED.TECHNICAL}</summary>
                 <Text>
                   <strong>{`Lista completa: ${lock.length} ${lock.length === 1 ? 'pacote' : 'pacotes'}`}</strong>
                   {r?.pythonVersion ? ` · Python ${r.pythonVersion}` : ''}
@@ -420,6 +466,7 @@ export function ManagedEnvironmentDialog({
                     caption={`Lista completa gerada pela máquina: ${lock.length} pacotes, com as dependências declaradas e as indiretas.`}
                   />
                 </div>
+                </details>
               </Stack>
             )}
 
@@ -575,9 +622,9 @@ export function EnvironmentModeChoice({ value, onChange }: { value: EnvironmentM
 
 // ===================================================================== tentativa: etapas, relatório e registro do preparo
 
-export type StepStatus = 'done' | 'current' | 'failed' | 'stopped' | 'pending' | 'skipped';
+export type StepStatus = 'done' | 'current' | 'failed' | 'stopped' | 'pending' | 'skipped' | 'unconfirmed';
 export interface ManagedStep {
-  key: 'env' | 'deps' | 'run' | 'deliver';
+  key: 'wait' | 'env' | 'deps' | 'run' | 'deliver';
   title: string;
   status: StepStatus;
   at: string | null;
@@ -600,11 +647,16 @@ const TERMINAL = ['SUCCEEDED', 'FAILED', 'CANCELLED', 'TIMED_OUT', 'REFUSED', 'E
  * 3. Executando: alcançada com startedAt; concluída quando a tentativa termina (endedAt), qualquer que seja o desfecho (o
  *    desfecho aparece no estado da tentativa).
  * 4. Enviando resultados: alcançada no término de uma tentativa que iniciou (endedAt); concluída só quando os fechamentos do
- *    envio de registros E de resultados chegaram (`delivery = 'done'`); sem essa informação fica "em andamento".
+ *    envio de registros E de resultados chegaram (`delivery = 'done'`). O fim do processo NÃO conclui a etapa: com arquivos
+ *    ainda não confirmados (`pending`) fica "em andamento"; sem como conferir (`unknown`: sem permissão ou leitura falhou),
+ *    "sem confirmação".
  *
  * Tentativa terminada sem alcançar uma etapa: "não executada"; alcançada e não concluída, sem falha do preparo: "interrompida".
  */
-export function deriveManagedSteps(a: Pick<RemoteAttempt, 'state' | 'startedAt' | 'endedAt' | 'refusalReason' | 'environment'>, delivery: Delivery = 'unknown'): ManagedStep[] {
+export function deriveManagedSteps(
+  a: Pick<RemoteAttempt, 'state' | 'startedAt' | 'endedAt' | 'refusalReason' | 'environment'> & { receivedAt?: string | null },
+  delivery: Delivery = 'unknown',
+): ManagedStep[] {
   const env = a.environment ?? null;
   const at = (s: 'ENV_CREATING' | 'DEPS_INSTALLING') => env?.stages.find((x) => x.stage === s)?.at ?? null;
   const creating = at('ENV_CREATING');
@@ -624,14 +676,22 @@ export function deriveManagedSteps(a: Pick<RemoteAttempt, 'state' | 'startedAt' 
   };
   const envDone = !!installing || ready || started;
   const depsDone = ready || started;
+  const received = !!a.receivedAt || !!creating || started;
   return [
+    {
+      key: 'wait',
+      title: 'Aguardando a máquina',
+      status: received ? 'done' : terminal ? 'stopped' : 'current',
+      at: null,
+      durationMs: null,
+    },
     { key: 'env', title: 'Preparando ambiente', status: status('env', !!creating, envDone), at: creating, durationMs: report?.createMs ?? null },
     { key: 'deps', title: 'Instalando dependências', status: status('deps', !!installing, depsDone), at: installing, durationMs: report?.installMs ?? null },
     { key: 'run', title: 'Executando', status: status('run', started, started && terminal), at: a.startedAt, durationMs: null },
     {
       key: 'deliver',
       title: 'Enviando resultados',
-      status: started && terminal ? (delivery === 'done' ? 'done' : 'current') : terminal ? 'skipped' : 'pending',
+      status: started && terminal ? (delivery === 'done' ? 'done' : delivery === 'pending' ? 'current' : 'unconfirmed') : terminal ? 'skipped' : 'pending',
       at: started && terminal ? a.endedAt : null,
       durationMs: null,
     },
@@ -645,6 +705,7 @@ const STEP_LABEL: Record<StepStatus, { label: string; tone: Tone }> = {
   stopped: { label: 'Interrompida', tone: 'warning' },
   pending: { label: 'Aguardando', tone: 'neutral' },
   skipped: { label: 'Não executada', tone: 'neutral' },
+  unconfirmed: { label: 'Sem confirmação', tone: 'neutral' },
 };
 
 export const durationMsText = (ms: number) => (ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${Math.round(ms / 1000)} s` : `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s`);
@@ -667,7 +728,8 @@ export function ManagedSteps({ attempt, delivery = 'unknown' }: { attempt: Remot
               </>
             ) : null}
             {s.durationMs != null && s.status === 'done' ? ` · ${durationMsText(s.durationMs)}` : ''}
-            {s.key === 'deliver' && s.status === 'current' && delivery === 'unknown' ? ' · a confirmação do envio aparece em Registros e Resultados' : ''}
+            {s.key === 'deliver' && s.status === 'current' ? ' · ainda há registros ou resultados não confirmados pela Platform' : ''}
+            {s.key === 'deliver' && s.status === 'unconfirmed' ? ' · a confirmação do envio aparece em Registros e Resultados, para quem pode vê-los' : ''}
           </Text>
         </li>
       ))}
@@ -799,6 +861,12 @@ export function useDelivery(org: string, executionId: string, attempt: RemoteAtt
     };
   }, [active, org, executionId, attempt.attemptId]);
   return delivery;
+}
+
+/** Cartão da execução (página da versão): as etapas com a entrega conferida pelos fechamentos, como na página da execução. */
+export function AttemptEnvironmentCard({ org, executionId, attempt, canReadLogs }: { org: string; executionId: string; attempt: RemoteAttempt; canReadLogs: boolean }) {
+  const delivery = useDelivery(org, executionId, attempt, canReadLogs);
+  return <AttemptEnvironment org={org} executionId={executionId} attempt={attempt} delivery={delivery} />;
 }
 
 /** Página da execução: o relatório completo, com a entrega conferida pelos fechamentos (só para quem pode ver registros). */
