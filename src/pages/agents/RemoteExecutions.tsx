@@ -220,6 +220,8 @@ const REFUSAL: Record<string, string> = {
   LICENSE_EXPIRED: 'a licença da automação venceu antes do início',
   // AMBIENTE-PYTHON-001: o preparo do ambiente por execução falhou (ou foi interrompido) antes de a automação iniciar
   ...MANAGED_REFUSAL,
+  // LICENCIAMENTO-002 (075): o bloqueio da Nekkora também é conferido antes de entregar e antes de iniciar
+  ORGANIZATION_HELD: 'a organização foi bloqueada pela Nekkora antes do início',
 };
 export const refusalText = (r: string | null | undefined) => (r ? (REFUSAL[r] ?? r) : '');
 

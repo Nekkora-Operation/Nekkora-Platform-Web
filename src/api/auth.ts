@@ -24,6 +24,8 @@ export interface Me {
   remoteExecutionAvailable?: boolean;
   /** AMBIENTE-PYTHON-001: o ambiente por execução está disponível (chave ligada e execução remota disponível); ausente = indisponível. */
   managedEnvironmentAvailable?: boolean;
+  /** LICENCIAMENTO-002 (075): organização bloqueada pela Nekkora; ausente (API anterior ao campo) = não bloqueada. */
+  organizationHeldByNekkora?: boolean;
 }
 
 // ------------------------------------------------------------------ CSRF de pré-autenticação

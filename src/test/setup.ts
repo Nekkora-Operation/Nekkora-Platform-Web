@@ -24,3 +24,7 @@ beforeEach(() => {
   // A1: a lista de organizações reaproveitada pelo cabeçalho não passa de um teste para outro
   forgetOrganizationsForTest();
 });
+
+// jsdom não implementa a rolagem da janela (só avisa "Not implemented"); a área volta ao topo ao trocar de página (A2), e a
+// posição real é conferida no navegador (e2e/bloqueio-aviso.spec.ts)
+if (typeof window !== 'undefined') window.scrollTo = () => {};
