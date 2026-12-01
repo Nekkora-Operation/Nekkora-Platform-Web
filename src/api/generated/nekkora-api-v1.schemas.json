@@ -1,5 +1,5 @@
 {
-  "openapiSha256": "841d5de4140df87efd00ac787281554ab2f215908b3b50bdf700bb3763654ab0",
+  "openapiSha256": "a099f8ed789671607f6b5506a7489a8c115f107f391ebee502d428d779d2c16a",
   "schemas": {
     "Error": {
       "type": "object",
@@ -105,7 +105,8 @@
             "client_invitation_other_client",
             "client_grant_exists",
             "client_scope_unavailable",
-            "client_grant_widening_requires_request"
+            "client_grant_widening_requires_request",
+            "organization_held"
           ]
         }
       }
@@ -6618,6 +6619,9 @@
         "stepUpMethod": {
           "$ref": "#/components/schemas/StepUpMethod"
         },
+        "organizationHeldByNekkora": {
+          "type": "boolean"
+        },
         "remoteExecutionAvailable": {
           "type": "boolean"
         }
@@ -7667,6 +7671,7 @@
                   "COMMUNICATION_LOST",
                   "LICENSE_REQUIRED",
                   "LICENSE_EXPIRED",
+                  "ORGANIZATION_HELD",
                   null
                 ]
               },
