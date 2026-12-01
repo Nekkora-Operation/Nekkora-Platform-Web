@@ -13,7 +13,8 @@ import { LAB } from './lab';
 export const LABDIR = resolve(process.env.AMB_LAB_DIR ?? join(process.cwd(), '..', 'lab'));
 export const GUARDADO = join(homedir(), '.nekkora', 'front-lab', LAB, 'pessoas-ambiente.json');
 /** Os complementos do compose: licenças (operadora) e a chave do ambiente por execução. */
-export const EXTRAS = ['compose.licencas.yml', 'compose.ambiente.yml'];
+// AGENDAMENTO-001: + a chave dos Agendamentos (desligada por padrao; so o segredos.env do laboratorio liga)
+export const EXTRAS = ['compose.licencas.yml', 'compose.ambiente.yml', 'compose.agendamento.yml'];
 export const ROBOS = [
   { nome: 'Robô dependências', zip: 'dependencias-v1.zip' },
   { nome: 'Robô demorado', zip: 'demorado.zip' },

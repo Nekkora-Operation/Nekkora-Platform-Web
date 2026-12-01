@@ -1,0 +1,10 @@
+# AGENDAMENTO-001 — complemento do laboratório DESCARTÁVEL: a chave dos Agendamentos (desligada por padrão, como no produto).
+# No laboratório, liga com LAB_AGENDAMENTOS=true em segredos.env (só vale com LAB_EXECUCAO_REMOTA=true). O ciclo, a tolerância e a
+# janela da oferta ficam nos padrões do produto (15 s, 60 s, 5 min), salvo se o laboratório pedir outro. Só para ensaio-*.
+services:
+  platform:
+    environment:
+      NEKKORA_AGENDAMENTOS: ${LAB_AGENDAMENTOS:-false}
+      NEKKORA_AGENDAMENTOS_CICLO_SEGUNDOS: ${LAB_AGENDAMENTOS_CICLO_SEGUNDOS:-15}
+      NEKKORA_AGENDAMENTOS_TOLERANCIA_SEGUNDOS: ${LAB_AGENDAMENTOS_TOLERANCIA_SEGUNDOS:-60}
+      NEKKORA_AGENDAMENTOS_OFERTA_MINUTOS: ${LAB_AGENDAMENTOS_OFERTA_MINUTOS:-5}
