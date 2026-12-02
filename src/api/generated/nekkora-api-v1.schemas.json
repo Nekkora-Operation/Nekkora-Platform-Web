@@ -1,5 +1,5 @@
 {
-  "openapiSha256": "bc6884ea581b9578e030ac845ade88d2dce4b0b88449c9078b807ca8b0b7c2cd",
+  "openapiSha256": "df0f66c9bf6fdbc1e6400fbd2353b1afbe4434c4faae0811c40053760a596e85",
   "schemas": {
     "Error": {
       "type": "object",
@@ -118,7 +118,11 @@
             "managed_environment_lock_changed",
             "managed_environment_not_authorized",
             "managed_environment_changed",
-            "managed_environment_log_expired"
+            "managed_environment_log_expired",
+            "schedules_unavailable",
+            "schedule_invalid",
+            "schedule_not_activatable",
+            "schedule_changed"
           ]
         }
       }
@@ -3736,6 +3740,9 @@
             "null"
           ],
           "format": "date-time"
+        },
+        "schedule": {
+          "$ref": "#/components/schemas/ActivityRef"
         }
       }
     },
@@ -6639,6 +6646,9 @@
         },
         "managedEnvironmentAvailable": {
           "type": "boolean"
+        },
+        "schedulesAvailable": {
+          "type": "boolean"
         }
       }
     },
@@ -8165,6 +8175,39 @@
             "PREPARED",
             "MANAGED"
           ]
+        },
+        "origin": {
+          "type": "object",
+          "required": [
+            "kind",
+            "scheduleId",
+            "scheduleName",
+            "occurrenceId",
+            "scheduledFor"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "SCHEDULE"
+              ]
+            },
+            "scheduleId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "scheduleName": {
+              "type": "string"
+            },
+            "occurrenceId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "scheduledFor": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
         },
         "attempts": {
           "type": "array",
@@ -10792,6 +10835,702 @@
             "string",
             "null"
           ]
+        }
+      }
+    },
+    "ScheduleOccurrenceAt": {
+      "type": "object",
+      "required": [
+        "at",
+        "localDateTime",
+        "timeZone",
+        "nonexistentLocalTime"
+      ],
+      "properties": {
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "localDateTime": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "nonexistentLocalTime": {
+          "type": "boolean"
+        }
+      }
+    },
+    "ScheduleWeekday": {
+      "type": "string",
+      "enum": [
+        "MONDAY",
+        "TUESDAY",
+        "WEDNESDAY",
+        "THURSDAY",
+        "FRIDAY",
+        "SATURDAY",
+        "SUNDAY"
+      ]
+    },
+    "ScheduleInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "automationVersionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "agentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "environmentMode": {
+          "type": "string",
+          "enum": [
+            "PREPARED",
+            "MANAGED"
+          ]
+        },
+        "recurrence": {
+          "type": "string",
+          "enum": [
+            "ONCE",
+            "DAILY",
+            "WEEKLY"
+          ]
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "weekdays": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/components/schemas/ScheduleWeekday"
+          }
+        },
+        "time": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "active": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "expectedRevision": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "ScheduleProblem": {
+      "type": "object",
+      "required": [
+        "field",
+        "code"
+      ],
+      "properties": {
+        "field": {
+          "type": "string",
+          "enum": [
+            "body",
+            "name",
+            "recurrence",
+            "date",
+            "weekdays",
+            "time",
+            "timeZone",
+            "automationVersionId",
+            "agentId",
+            "environmentMode",
+            "python"
+          ]
+        },
+        "code": {
+          "type": "string"
+        }
+      }
+    },
+    "SchedulePreview": {
+      "type": "object",
+      "required": [
+        "valid",
+        "problems",
+        "warnings",
+        "nextOccurrence",
+        "versionNumber",
+        "agentName",
+        "pythonVersion",
+        "toleranceSeconds",
+        "offerMinutes"
+      ],
+      "properties": {
+        "valid": {
+          "type": "boolean"
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ScheduleProblem"
+          }
+        },
+        "warnings": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "nextOccurrence": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/ScheduleOccurrenceAt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "versionNumber": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "agentName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pythonVersion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "toleranceSeconds": {
+          "type": "integer"
+        },
+        "offerMinutes": {
+          "type": "integer"
+        }
+      }
+    },
+    "ScheduleConfiguration": {
+      "type": "object",
+      "required": [
+        "revision",
+        "recurrence",
+        "date",
+        "weekdays",
+        "time",
+        "timeZone",
+        "automationVersionId",
+        "versionNumber",
+        "agentId",
+        "agentName",
+        "environmentMode",
+        "pythonVersion",
+        "managedAuthorizationId",
+        "savedAt",
+        "savedByMembershipId",
+        "savedByName"
+      ],
+      "properties": {
+        "revision": {
+          "type": "integer"
+        },
+        "recurrence": {
+          "type": "string",
+          "enum": [
+            "ONCE",
+            "DAILY",
+            "WEEKLY"
+          ]
+        },
+        "date": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date"
+        },
+        "weekdays": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/components/schemas/ScheduleWeekday"
+          }
+        },
+        "time": {
+          "type": "string"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "automationVersionId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "versionNumber": {
+          "type": "integer"
+        },
+        "agentId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "agentName": {
+          "type": "string"
+        },
+        "environmentMode": {
+          "type": "string",
+          "enum": [
+            "PREPARED",
+            "MANAGED"
+          ]
+        },
+        "pythonVersion": {
+          "type": "string"
+        },
+        "managedAuthorizationId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "savedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "savedByMembershipId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "savedByName": {
+          "type": "string"
+        }
+      }
+    },
+    "Schedule": {
+      "type": "object",
+      "required": [
+        "scheduleId",
+        "workspaceId",
+        "automationId",
+        "name",
+        "state",
+        "pauseReason",
+        "pauseDetail",
+        "responsible",
+        "configuration",
+        "nextOccurrence",
+        "review",
+        "createdAt",
+        "updatedAt",
+        "canManage"
+      ],
+      "properties": {
+        "scheduleId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "automationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "ACTIVE",
+            "PAUSED",
+            "ENDED",
+            "DELETED"
+          ]
+        },
+        "pauseReason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "PERSON",
+            "RESPONSIBLE_UNAUTHORIZED",
+            "REVIEW_REQUIRED",
+            null
+          ]
+        },
+        "pauseDetail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "responsible": {
+          "type": "object",
+          "required": [
+            "membershipId",
+            "displayName",
+            "since",
+            "authorized"
+          ],
+          "properties": {
+            "membershipId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "displayName": {
+              "type": "string"
+            },
+            "since": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "authorized": {
+              "type": "boolean"
+            }
+          }
+        },
+        "configuration": {
+          "$ref": "#/components/schemas/ScheduleConfiguration"
+        },
+        "nextOccurrence": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/ScheduleOccurrenceAt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "review": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "PYTHON_CHANGED",
+              "ACCEPTANCE_CHANGED"
+            ]
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "canManage": {
+          "type": "boolean"
+        }
+      }
+    },
+    "AutomationSchedules": {
+      "type": "object",
+      "required": [
+        "automationId",
+        "automationName",
+        "workspaceId",
+        "workspaceName",
+        "canManage",
+        "cannotCreate",
+        "items"
+      ],
+      "properties": {
+        "automationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "automationName": {
+          "type": "string"
+        },
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "workspaceName": {
+          "type": "string"
+        },
+        "canManage": {
+          "type": "boolean"
+        },
+        "cannotCreate": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "NO_PUBLISHED_VERSION",
+              "NO_ELIGIBLE_MACHINE"
+            ]
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Schedule"
+          }
+        }
+      }
+    },
+    "ScheduleAutomationSummary": {
+      "type": "object",
+      "required": [
+        "automationId",
+        "automationName",
+        "workspaceId",
+        "workspaceName",
+        "active",
+        "paused",
+        "nextOccurrence",
+        "canManage",
+        "cannotCreate"
+      ],
+      "properties": {
+        "automationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "automationName": {
+          "type": "string"
+        },
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "workspaceName": {
+          "type": "string"
+        },
+        "active": {
+          "type": "integer"
+        },
+        "paused": {
+          "type": "integer"
+        },
+        "nextOccurrence": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/ScheduleOccurrenceAt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "canManage": {
+          "type": "boolean"
+        },
+        "cannotCreate": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "NO_PUBLISHED_VERSION",
+              "NO_ELIGIBLE_MACHINE"
+            ]
+          }
+        }
+      }
+    },
+    "ScheduleOccurrence": {
+      "type": "object",
+      "required": [
+        "occurrenceId",
+        "scheduledFor",
+        "timeZone",
+        "localDateTime",
+        "processedAt",
+        "outcome",
+        "reason",
+        "detail",
+        "execution",
+        "revision",
+        "versionNumber",
+        "agentName",
+        "environmentMode",
+        "responsibleMembershipId"
+      ],
+      "properties": {
+        "occurrenceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "scheduledFor": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "timeZone": {
+          "type": "string"
+        },
+        "localDateTime": {
+          "type": "string"
+        },
+        "processedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "REQUESTED",
+            "NOT_STARTED"
+          ]
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "execution": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "remoteExecutionId",
+            "state"
+          ],
+          "properties": {
+            "remoteExecutionId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "state": {
+              "$ref": "#/components/schemas/RemoteAttemptState"
+            }
+          }
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "versionNumber": {
+          "type": "integer"
+        },
+        "agentName": {
+          "type": "string"
+        },
+        "environmentMode": {
+          "type": "string",
+          "enum": [
+            "PREPARED",
+            "MANAGED"
+          ]
+        },
+        "responsibleMembershipId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
+    },
+    "ScheduleOccurrencePage": {
+      "type": "object",
+      "required": [
+        "items",
+        "nextBefore"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/ScheduleOccurrence"
+          }
+        },
+        "nextBefore": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        }
+      }
+    },
+    "ScheduleEvent": {
+      "type": "object",
+      "required": [
+        "eventId",
+        "act",
+        "at",
+        "actorMembershipId",
+        "actorName",
+        "revision",
+        "details"
+      ],
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "act": {
+          "type": "string",
+          "enum": [
+            "CREATED",
+            "EDITED",
+            "PAUSED",
+            "RESUMED",
+            "DELETED",
+            "RESPONSIBILITY_TAKEN",
+            "AUTO_PAUSED",
+            "ENDED"
+          ]
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actorMembershipId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uuid"
+        },
+        "actorName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "details": {
+          "type": "object",
+          "additionalProperties": true
         }
       }
     }
@@ -20478,6 +21217,626 @@
           }
         },
         "409": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "listScheduleAutomations": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/schedules/automations",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ScheduleAutomationSummary"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "listAutomationSchedules": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/automations/{automation}/schedules",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/AutomationSchedules"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "createSchedule": {
+      "method": "POST",
+      "path": "/api/v1/o/{org}/automations/{automation}/schedules",
+      "responses": {
+        "201": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Schedule"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "409": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "previewSchedule": {
+      "method": "POST",
+      "path": "/api/v1/o/{org}/automations/{automation}/schedules/preview",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/SchedulePreview"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "getSchedule": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/schedules/{schedule}",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Schedule"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "updateSchedule": {
+      "method": "PUT",
+      "path": "/api/v1/o/{org}/schedules/{schedule}",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Schedule"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "409": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "deleteSchedule": {
+      "method": "DELETE",
+      "path": "/api/v1/o/{org}/schedules/{schedule}",
+      "responses": {
+        "204": {
+          "contentType": null,
+          "schema": null
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "pauseSchedule": {
+      "method": "POST",
+      "path": "/api/v1/o/{org}/schedules/{schedule}/pause",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Schedule"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "409": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "resumeSchedule": {
+      "method": "POST",
+      "path": "/api/v1/o/{org}/schedules/{schedule}/resume",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Schedule"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "409": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "takeScheduleResponsibility": {
+      "method": "POST",
+      "path": "/api/v1/o/{org}/schedules/{schedule}/take-responsibility",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Schedule"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "listScheduleOccurrences": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/schedules/{schedule}/occurrences",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/ScheduleOccurrencePage"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "listScheduleEvents": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/schedules/{schedule}/events",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/ScheduleEvent"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
           "contentType": "application/json",
           "schema": {
             "$ref": "#/components/schemas/Error"

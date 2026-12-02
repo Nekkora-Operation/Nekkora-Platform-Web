@@ -69,11 +69,15 @@ function useStickyHeaderOffset() {
 }
 
 /** Seção da área interna a que o endereço pertence (menu ativo e título do topo). */
-function sectionOf(pathname: string, org: string): 'inicio' | 'conta' | 'execucoes' | 'workspaces' | 'pessoas' | 'workers' | 'operador' | 'licencas' | 'pedidos' | null {
+function sectionOf(
+  pathname: string,
+  org: string,
+): 'inicio' | 'conta' | 'execucoes' | 'workspaces' | 'agendamentos' | 'pessoas' | 'workers' | 'operador' | 'licencas' | 'pedidos' | null {
   if (pathname === orgPath.home(org)) return 'inicio';
   const rest = pathname.slice(orgPath.home(org).length);
   if (rest === '/execucoes' || rest.startsWith('/execucoes/') || rest.startsWith('/execucoes-remotas/') || rest.startsWith('/execucoes-locais/')) return 'execucoes';
   if (rest === '/workspaces' || rest.startsWith('/workspaces/') || rest.startsWith('/automacoes/') || rest.startsWith('/versoes/')) return 'workspaces';
+  if (rest === '/agendamentos' || rest.startsWith('/agendamentos/')) return 'agendamentos';
   // PLATFORM-FLUXO-002: Membros, Convites, Clientes, Concessões e Auditoria de acessos ficam em "Pessoas e acessos"
   // (os endereços antigos redirecionam)
   if (
@@ -98,6 +102,7 @@ function titleFor(pathname: string, org: string): string {
   if (rest.startsWith('/execucoes-locais/')) return 'Execução local';
   if (rest.startsWith('/execucoes/')) return 'Execução';
   if (rest === '/execucoes') return 'Execuções';
+  if (rest === '/agendamentos' || rest.startsWith('/agendamentos/')) return 'Agendamentos';
   if (rest.startsWith('/workspaces/')) return 'Ambiente de trabalho';
   if (rest === '/workspaces') return 'Ambientes de trabalho';
   if (rest.startsWith('/automacoes/')) return 'Automação';
@@ -167,6 +172,7 @@ export function InternalShell() {
   const generation = useRef(0);
   const { workspaces, reloadWorkspaces, loadMoreWorkspaces, restartWorkspaces } = useVisibleWorkspaces(org, expired);
   const section = sectionOf(pathname, org);
+  const schedulesAvailable = me.schedulesAvailable === true;
   const membershipId = permissions.status === 'ready' ? permissions.data.membershipId : null;
   // registro de operações incertas: vínculo desta organização (outra pessoa ou organização não encontra o registro)
   // definido já na renderização (atribuição idempotente): os efeitos das páginas filhas rodam ANTES dos efeitos deste
@@ -221,6 +227,10 @@ export function InternalShell() {
       items: [
         { id: 'workspaces', label: 'Ambientes de trabalho', href: orgPath.workspaces(org), icon: 'workspace', active: section === 'workspaces' },
         { id: 'execucoes', label: 'Execuções', href: orgPath.executions(org), icon: 'executions', active: section === 'execucoes' },
+        // AGENDAMENTO-001: só com a chave ligada na Platform (me.schedulesAvailable); cada rota decide o acesso
+        ...(schedulesAvailable
+          ? [{ id: 'agendamentos', label: 'Agendamentos', href: orgPath.schedules(org), icon: 'calendar' as const, active: section === 'agendamentos' }]
+          : []),
       ],
     },
     {

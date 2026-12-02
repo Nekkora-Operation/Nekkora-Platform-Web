@@ -1,0 +1,81 @@
+/* AGENDAMENTO-001 — dias da semana (controles circulares) e o resumo do agendamento. Só tokens do tema: funciona nos temas
+   claro e escuro, em celular e com zoom de 200% (os dias quebram linha, nada é cortado). */
+.pw-weekdays {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.pw-weekdays__legend {
+  font-size: var(--nk-font-size-sm);
+  font-weight: var(--nk-font-weight-medium);
+  color: var(--nk-color-text);
+  margin-bottom: var(--nk-space-2);
+  padding: 0;
+}
+
+.pw-weekdays__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--nk-space-2);
+}
+
+.pw-weekdays__day {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 3rem;
+  min-height: 3rem;
+  padding: var(--nk-space-1);
+  border-radius: 999px;
+  border: 1px solid var(--nk-color-border-strong);
+  background: var(--nk-color-bg);
+  color: var(--nk-color-text);
+  font: inherit;
+  font-size: var(--nk-font-size-sm);
+  line-height: 1.1;
+  cursor: pointer;
+}
+
+/* selecionado: preenchido, contorno mais grosso e o ✓ — nunca só a cor */
+.pw-weekdays__day--on {
+  border: 3px solid var(--nk-color-accent);
+  background: var(--nk-color-surface-sunken);
+  font-weight: var(--nk-font-weight-semibold);
+}
+
+.pw-weekdays__mark {
+  font-size: var(--nk-font-size-xs);
+  min-height: 1em;
+}
+
+.pw-weekdays__day:focus-visible {
+  outline: 3px solid var(--nk-color-accent);
+  outline-offset: 3px;
+}
+
+.pw-weekdays__day:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.pw-weekdays__error {
+  margin: var(--nk-space-2) 0 0;
+  font-size: var(--nk-font-size-sm);
+  color: var(--nk-color-text);
+}
+
+.pw-schedule__summary {
+  border: 1px solid var(--nk-color-border);
+  border-radius: var(--nk-radius-md);
+  padding: var(--nk-space-4);
+  background: var(--nk-color-surface-sunken);
+}
+
+.pw-schedule__summary p {
+  margin: 0 0 var(--nk-space-1);
+  overflow-wrap: anywhere;
+}

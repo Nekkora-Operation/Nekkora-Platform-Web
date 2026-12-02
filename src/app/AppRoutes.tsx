@@ -36,6 +36,8 @@ import { ExecutionDetailPage } from "../pages/product/ExecutionDetailPage";
 import { WorkspaceDetailPage } from "../pages/product/WorkspaceDetailPage";
 import { WorkspacesPage } from "../pages/product/WorkspacesPage";
 import { VersionPage } from "../pages/product/VersionPage";
+import { AutomationSchedulesPage } from "../pages/schedules/AutomationSchedulesPage";
+import { SchedulesPage } from "../pages/schedules/SchedulesPage";
 import { NewAutomationPage } from "../pages/product/NewAutomationPage";
 import { WorkersPage } from "../pages/agents/WorkersPage";
 import { AgentRunPage } from "../pages/agents/supervision";
@@ -234,6 +236,9 @@ export function AppRoutes() {
               element={<NewVersionPage />}
             />
             <Route path="versoes/:versionId" element={<VersionPage />} />
+            {/* AGENDAMENTO-001: Agendamentos (a API responde 404 com a chave desligada) */}
+            <Route path="agendamentos" element={<SchedulesPage />} />
+            <Route path="agendamentos/:automationId" element={<AutomationSchedulesPage />} />
             {/* M4: execução local e supervisão */}
             {/* PLATFORM-AGENT-V2-002, T07: Workers é a entrada única; o endereço antigo de Agents continua levando até lá */}
             <Route path="agents" element={<AgentsToWorkers />} />

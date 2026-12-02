@@ -24,6 +24,8 @@ export interface Me {
   remoteExecutionAvailable?: boolean;
   /** AMBIENTE-PYTHON-001: o ambiente por execução está disponível (chave ligada e execução remota disponível); ausente = indisponível. */
   managedEnvironmentAvailable?: boolean;
+  /** AGENDAMENTO-001: os Agendamentos estão ligados (chave NEKKORA_AGENDAMENTOS e execução remota); ausente = indisponível. */
+  schedulesAvailable?: boolean;
   /** LICENCIAMENTO-002 (075): organização bloqueada pela Nekkora; ausente (API anterior ao campo) = não bloqueada. */
   organizationHeldByNekkora?: boolean;
 }
