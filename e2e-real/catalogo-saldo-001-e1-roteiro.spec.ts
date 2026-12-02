@@ -26,11 +26,14 @@ type G = { organizacao: string; organizacaoNome: string; workspace: string; work
 const GUARDADO = join(homedir(), '.nekkora', 'front-lab', LAB, 'pessoas-catalogo.json');
 const g = JSON.parse(readFileSync(GUARDADO, 'utf8')) as G;
 const pessoa = (p: Pessoa): Person => ({ email: p.email, password: p.password, name: p.name, auth: new Authenticator(p.secret), recoveryCodes: [] });
-const RODADA = new Date().toISOString().slice(11, 16).replace(':', 'h');
+const RODADA = new Date().toISOString().slice(11, 19).replace(':', 'h').replace(':', 'm');
 
 async function entrar(browser: Browser, p: Pessoa): Promise<Page> {
   const page = await (await browser.newContext()).newPage();
-  await signInWithTotp(page, pessoa(p));
+  // repetição do roteiro logo depois de outra execução: o código do passo atual pode já ter sido usado (anti-replay); usa o seguinte
+  const quem = pessoa(p);
+  await quem.auth.next();
+  await signInWithTotp(page, quem);
   await page.goto('/organizacoes');
   await page.getByRole('button', { name: `Entrar em ${g.organizacaoNome}` }).click();
   await expect(page).toHaveURL(new RegExp(`/o/${g.organizacao}$`));
@@ -38,7 +41,7 @@ async function entrar(browser: Browser, p: Pessoa): Promise<Page> {
 }
 
 async function semFinanceiro(page: Page) {
-  await expect(page.locator('main')).not.toContainText(/pagamento|saldo|cobrança/i);
+  await expect(page.locator('main')).not.toContainText(/pagamento|saldo|pagar/i); // "cobrança" aparece legitimamente em "não gera cobrança"
   await expect(page.getByRole('button', { name: /contratar/i })).toHaveCount(0);
 }
 
@@ -56,7 +59,7 @@ test('1. ORG_ADMIN: Monitor sem botão de contratar; AI Piloto com "Solicitar or
   await page.getByRole('link', { name: 'Voltar ao catálogo' }).click();
   await page.getByRole('article', { name: 'Nekkora AI Piloto' }).getByRole('link', { name: /Ver detalhes/ }).click();
   await expect(page.getByRole('button', { name: 'Solicitar orçamento' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Demandas' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Demandas', exact: true })).toBeVisible();
 });
 
 test('2. WORKSPACE_ADMIN: solicita no seu ambiente, vê "Recebida" e cancela', async ({ browser }) => {
@@ -80,7 +83,7 @@ test('2. WORKSPACE_ADMIN: solicita no seu ambiente, vê "Recebida" e cancela', a
   await page.getByRole('alertdialog').getByRole('button', { name: 'Cancelar solicitação' }).click();
   await expect(page.getByText('Solicitação cancelada.')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('main')).toContainText('Cancelada');
-  await page.getByRole('link', { name: 'Demandas' }).click();
+  await page.getByRole('link', { name: 'Demandas', exact: true }).click();
   await page.getByLabel('Situação').selectOption('todas');
   await expect(page.getByRole('link', { name: `Abrir a demanda ${titulo}` })).toBeVisible();
 });
@@ -91,6 +94,6 @@ test('3. OPERATOR: vê o Catálogo, mas não solicita nem vê "Demandas"', async
   await page.getByRole('article', { name: 'Nekkora AI Piloto' }).getByRole('link', { name: /Ver detalhes/ }).click();
   await expect(page.getByText(/feita por quem administra a organização ou um ambiente de trabalho/)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Solicitar orçamento' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Demandas' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Demandas', exact: true })).toHaveCount(0);
   await semFinanceiro(page);
 });
