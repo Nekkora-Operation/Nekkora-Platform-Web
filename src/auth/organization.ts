@@ -39,6 +39,11 @@ export const orgPath = {
   /** AGENDAMENTO-001: a página Agendamentos e os agendamentos de uma automação. */
   schedules: (org: string) => `/o/${org}/agendamentos`,
   automationSchedules: (org: string, automationId: string) => `/o/${org}/agendamentos/${encodeURIComponent(automationId)}`,
+  /** CATALOGO-SALDO-001 (E1): Catálogo (ofertas) e Demandas (solicitações de orçamento). */
+  catalog: (org: string) => `/o/${org}/catalogo`,
+  catalogOffer: (org: string, offerId: string) => `/o/${org}/catalogo/${encodeURIComponent(offerId)}`,
+  demands: (org: string) => `/o/${org}/demandas`,
+  demand: (org: string, demandId: string) => `/o/${org}/demandas/${encodeURIComponent(demandId)}`,
   workspace: (org: string, id: string) => `/o/${org}/workspaces/${encodeURIComponent(id)}`,
   automation: (org: string, id: string) => `/o/${org}/automacoes/${encodeURIComponent(id)}`,
   /** T04: criar automação (só o nome, ou com a primeira versão e o ZIP). */

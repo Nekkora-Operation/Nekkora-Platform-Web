@@ -1,5 +1,5 @@
 {
-  "openapiSha256": "df0f66c9bf6fdbc1e6400fbd2353b1afbe4434c4faae0811c40053760a596e85",
+  "openapiSha256": "e36d4b0eb6f9e80cd655a47b92af316cc6642ac551d353ccddfa4852d14b52c6",
   "schemas": {
     "Error": {
       "type": "object",
@@ -122,7 +122,10 @@
             "schedules_unavailable",
             "schedule_invalid",
             "schedule_not_activatable",
-            "schedule_changed"
+            "schedule_changed",
+            "catalog_unavailable",
+            "offer_unavailable",
+            "demand_closed"
           ]
         }
       }
@@ -143,7 +146,9 @@
         "workspace_secret.read",
         "workspace_secret.manage",
         "automation_schedule.read",
-        "automation_schedule.manage"
+        "automation_schedule.manage",
+        "catalog.read",
+        "demand.request"
       ]
     },
     "OrganizationOnlyPermissionCode": {
@@ -6649,6 +6654,9 @@
         },
         "schedulesAvailable": {
           "type": "boolean"
+        },
+        "catalogAvailable": {
+          "type": "boolean"
         }
       }
     },
@@ -11531,6 +11539,342 @@
         "details": {
           "type": "object",
           "additionalProperties": true
+        }
+      }
+    },
+    "CatalogOffer": {
+      "type": "object",
+      "required": [
+        "offerId",
+        "code",
+        "kind",
+        "version",
+        "title",
+        "summary",
+        "description",
+        "includes",
+        "requirements",
+        "additionalCosts",
+        "price",
+        "availability"
+      ],
+      "properties": {
+        "offerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "code": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "CONTRACT",
+            "QUOTE"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "includes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "requirements": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "additionalCosts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "price": {
+          "$ref": "#/components/schemas/CatalogPrice"
+        },
+        "availability": {
+          "type": "string",
+          "enum": [
+            "REQUEST_QUOTE",
+            "CONTRACTING_NOT_AVAILABLE"
+          ]
+        }
+      }
+    },
+    "CatalogPrice": {
+      "type": "object",
+      "required": [
+        "mode",
+        "amountCents",
+        "currency",
+        "unit"
+      ],
+      "properties": {
+        "mode": {
+          "type": "string",
+          "enum": [
+            "FIXED",
+            "FROM",
+            "ON_QUOTE"
+          ]
+        },
+        "amountCents": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64",
+          "minimum": 1,
+          "maximum": 100000000000
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "BRL"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "DemandWorkspace": {
+      "type": "object",
+      "required": [
+        "workspaceId",
+        "name"
+      ],
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      }
+    },
+    "DemandInput": {
+      "type": "object",
+      "required": [
+        "requestKey",
+        "offerId",
+        "offerVersion",
+        "workspaceId",
+        "title",
+        "description"
+      ],
+      "properties": {
+        "requestKey": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "offerId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "offerVersion": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 4000
+        }
+      }
+    },
+    "DemandPerson": {
+      "type": "object",
+      "required": [
+        "membershipId",
+        "displayName"
+      ],
+      "properties": {
+        "membershipId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "displayName": {
+          "type": "string"
+        }
+      }
+    },
+    "DemandEvent": {
+      "type": "object",
+      "required": [
+        "act",
+        "at",
+        "actor"
+      ],
+      "properties": {
+        "act": {
+          "type": "string",
+          "enum": [
+            "SUBMITTED",
+            "REVIEW_STARTED",
+            "CANCELLED",
+            "CLOSED"
+          ]
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "actor": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/DemandPerson"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "Demand": {
+      "type": "object",
+      "required": [
+        "demandId",
+        "state",
+        "workspaceId",
+        "workspaceName",
+        "offer",
+        "title",
+        "description",
+        "requestedBy",
+        "cancelledBy",
+        "closingNote",
+        "createdAt",
+        "updatedAt",
+        "closedAt",
+        "events"
+      ],
+      "properties": {
+        "demandId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "SUBMITTED",
+            "IN_REVIEW",
+            "CANCELLED",
+            "CLOSED"
+          ]
+        },
+        "workspaceId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "workspaceName": {
+          "type": "string"
+        },
+        "offer": {
+          "type": "object",
+          "required": [
+            "offerId",
+            "code",
+            "version",
+            "title"
+          ],
+          "properties": {
+            "offerId": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "code": {
+              "type": "string"
+            },
+            "version": {
+              "type": "integer"
+            },
+            "title": {
+              "type": "string"
+            }
+          }
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "requestedBy": {
+          "$ref": "#/components/schemas/DemandPerson"
+        },
+        "cancelledBy": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/DemandPerson"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "closingNote": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "closedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "events": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/DemandEvent"
+              }
+            }
+          ]
         }
       }
     }
@@ -21837,6 +22181,441 @@
           }
         },
         "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "listCatalogOffers": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/catalog/offers",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/CatalogOffer"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "getCatalogOffer": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/catalog/offers/{offer}",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/CatalogOffer"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "listDemandWorkspaces": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/demands/workspaces",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/DemandWorkspace"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "listDemands": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/demands",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "type": "object",
+            "required": [
+              "items"
+            ],
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Demand"
+                }
+              }
+            }
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "requestDemand": {
+      "method": "POST",
+      "path": "/api/v1/o/{org}/demands",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Demand"
+          }
+        },
+        "201": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Demand"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "409": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "getDemandByKey": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/demands/by-key/{key}",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Demand"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "getDemand": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/demands/{demand}",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Demand"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "503": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "cancelDemand": {
+      "method": "POST",
+      "path": "/api/v1/o/{org}/demands/{demand}/cancel",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Demand"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "409": {
           "contentType": "application/json",
           "schema": {
             "$ref": "#/components/schemas/Error"
