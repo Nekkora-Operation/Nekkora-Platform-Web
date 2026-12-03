@@ -3906,6 +3906,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/o/{org}/catalog/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ofertas publicadas do catalogo comercial
+         * @description Exige catalog.read (qualquer papel). So as ofertas cuja versao vigente esta publicada; a retirada some daqui. Nenhuma oferta e contratavel nesta entrega (availability CONTRACTING_NOT_AVAILABLE: a tela nao oferece botao de contratar); a oferta sob orcamento aceita demanda (REQUEST_QUOTE).
+         */
+        get: operations["listCatalogOffers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/o/{org}/catalog/offers/{offer}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Uma oferta publicada (versao vigente)
+         * @description Exige catalog.read. Inexistente ou retirada: 404.
+         */
+        get: operations["getCatalogOffer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/o/{org}/demands/workspaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ambientes de trabalho em que quem consulta pode solicitar demandas
+         * @description demand.request no ambiente (D10: ORG_ADMIN em todos; WORKSPACE_ADMIN nos que administra). Vazio: a tela nao oferece a solicitacao.
+         */
+        get: operations["listDemandWorkspaces"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/o/{org}/demands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Demandas dos ambientes em que quem consulta tem demand.request (ate 200, da mais recente) */
+        get: operations["listDemands"];
+        put?: never;
+        /**
+         * Solicita uma demanda gratuita (orcamento) de uma oferta sob orcamento
+         * @description Exige demand.request no ambiente informado (sem ele: 404, como ambiente inexistente). Sem confirmacao de identidade: NAO gera cobranca, credito, contratacao nem licenca. offerVersion e a versao que a pessoa viu: se a oferta mudou de versao, foi retirada ou nao aceita demanda -> 409 offer_unavailable (nada gravado; releia a oferta). requestKey (UUID do navegador): a mesma chave com o mesmo conteudo devolve a mesma demanda (200); com outro conteudo, 409. Resposta perdida: consulte GET /demands/by-key/{key} antes de repetir, com a MESMA chave. Organizacao bloqueada pela Nekkora: 403 organization_held.
+         */
+        post: operations["requestDemand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/o/{org}/demands/by-key/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demanda pela chave da solicitacao (resultado incerto)
+         * @description Sem demanda com a chave, ou sem demand.request no ambiente dela: 404 (a solicitacao nao foi gravada; repita com a mesma chave).
+         */
+        get: operations["getDemandByKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/o/{org}/demands/{demand}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Uma demanda, com a trilha
+         * @description Exige demand.request no ambiente da demanda; senao, 404 (igual a inexistente).
+         */
+        get: operations["getDemand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/o/{org}/demands/{demand}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancela uma demanda recebida ou em analise
+         * @description Exige demand.request no ambiente da demanda. Ja cancelada ou encerrada: 409 demand_closed (nada muda). Aceito com a organizacao bloqueada (so encerra).
+         */
+        post: operations["cancelDemand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3917,19 +4058,19 @@ export interface components {
              * @description PLATFORM-V2-001: motivo opcional de um codigo conhecido (conflict: workspace_name_taken, worker_limit_reached, draft_exists, draft_changed, local_run_authorization_exists, organization_name_taken; forbidden: step_up_required). 075 (LICENCIAMENTO-002): forbidden + organization_held = organizacao bloqueada pela Nekkora; nada novo foi feito, a leitura continua, procure o suporte. Cliente que nao o conhece trata o codigo como sempre
              * @enum {string}
              */
-            reason?: "workspace_name_taken" | "step_up_required" | "worker_limit_reached" | "license_already_assigned" | "automation_already_licensed" | "license_not_valid" | "license_automation_archived" | "license_ended" | "license_period_overlaps" | "license_period_already_ended" | "license_model_unchanged" | "license_preview_changed" | "license_required" | "license_expired" | "run_not_covered" | "capacity_pending_limit_reached" | "license_not_assigned" | "license_transfer_same_automation" | "license_transfer_work_in_progress" | "organization_responsible_not_found" | "organization_responsible_is_client" | "previous_agent_session_has_outcome" | "previous_agent_session_already_reconciled" | "license_transfer_requester_not_admin" | "remote_execution_unavailable" | "runtime_requirements_unresolved" | "runtime_requirements_changed" | "runtime_requirements_conflict" | "runtime_requirements_by_version" | "remote_authorization_missing" | "remote_authorization_revoked" | "remote_authorization_expired" | "remote_machine_not_enabled" | "remote_machine_paused" | "remote_machine_incompatible" | "remote_machine_busy" | "remote_machine_unconfirmed" | "remote_machine_finishing" | "remote_previous_processes_pending" | "remote_previous_result_unconfirmed" | "remote_attempt_not_unconfirmed" | "remote_attempt_already_reconciled" | "remote_requirements_not_declared" | "remote_requirements_conflict" | "remote_package_not_supported" | "remote_package_not_registered" | "remote_python_not_selected" | "remote_python_not_in_inventory" | "remote_dependency_check_too_soon" | "remote_dependency_check_closed" | "remote_result_unavailable" | "remote_attempt_not_finished" | "remote_attempt_already_finished" | "remote_execution_cancel_requested" | "draft_exists" | "draft_changed" | "local_run_authorization_exists" | "organization_name_taken" | "organization_creation_client_profile" | "organization_creation_requires_request" | "empty_organization_limit_reached" | "organization_request_not_available" | "organization_request_not_pending" | "organization_request_own" | "organization_request_approver_without_identity" | "organization_request_responsible_not_eligible" | "organization_not_responsible" | "organization_work_in_progress" | "organization_blocked_by_nekkora" | "organization_state_conflict" | "license_unavailable" | "activation_worker_not_in_workspace" | "activation_automation_inactive" | "activation_without_workers" | "activation_renewal_not_applicable" | "client_invitation_internal_member" | "client_invitation_legacy_account" | "client_invitation_other_client" | "client_grant_exists" | "client_scope_unavailable" | "client_grant_widening_requires_request" | "organization_held" | "managed_environment_unavailable" | "managed_environment_machine_incompatible" | "managed_environment_base_not_installation" | "managed_environment_resolution_pending" | "managed_environment_resolution_not_current" | "managed_environment_lock_changed" | "managed_environment_not_authorized" | "managed_environment_changed" | "managed_environment_log_expired" | "schedules_unavailable" | "schedule_invalid" | "schedule_not_activatable" | "schedule_changed";
+            reason?: "workspace_name_taken" | "step_up_required" | "worker_limit_reached" | "license_already_assigned" | "automation_already_licensed" | "license_not_valid" | "license_automation_archived" | "license_ended" | "license_period_overlaps" | "license_period_already_ended" | "license_model_unchanged" | "license_preview_changed" | "license_required" | "license_expired" | "run_not_covered" | "capacity_pending_limit_reached" | "license_not_assigned" | "license_transfer_same_automation" | "license_transfer_work_in_progress" | "organization_responsible_not_found" | "organization_responsible_is_client" | "previous_agent_session_has_outcome" | "previous_agent_session_already_reconciled" | "license_transfer_requester_not_admin" | "remote_execution_unavailable" | "runtime_requirements_unresolved" | "runtime_requirements_changed" | "runtime_requirements_conflict" | "runtime_requirements_by_version" | "remote_authorization_missing" | "remote_authorization_revoked" | "remote_authorization_expired" | "remote_machine_not_enabled" | "remote_machine_paused" | "remote_machine_incompatible" | "remote_machine_busy" | "remote_machine_unconfirmed" | "remote_machine_finishing" | "remote_previous_processes_pending" | "remote_previous_result_unconfirmed" | "remote_attempt_not_unconfirmed" | "remote_attempt_already_reconciled" | "remote_requirements_not_declared" | "remote_requirements_conflict" | "remote_package_not_supported" | "remote_package_not_registered" | "remote_python_not_selected" | "remote_python_not_in_inventory" | "remote_dependency_check_too_soon" | "remote_dependency_check_closed" | "remote_result_unavailable" | "remote_attempt_not_finished" | "remote_attempt_already_finished" | "remote_execution_cancel_requested" | "draft_exists" | "draft_changed" | "local_run_authorization_exists" | "organization_name_taken" | "organization_creation_client_profile" | "organization_creation_requires_request" | "empty_organization_limit_reached" | "organization_request_not_available" | "organization_request_not_pending" | "organization_request_own" | "organization_request_approver_without_identity" | "organization_request_responsible_not_eligible" | "organization_not_responsible" | "organization_work_in_progress" | "organization_blocked_by_nekkora" | "organization_state_conflict" | "license_unavailable" | "activation_worker_not_in_workspace" | "activation_automation_inactive" | "activation_without_workers" | "activation_renewal_not_applicable" | "client_invitation_internal_member" | "client_invitation_legacy_account" | "client_invitation_other_client" | "client_grant_exists" | "client_scope_unavailable" | "client_grant_widening_requires_request" | "organization_held" | "managed_environment_unavailable" | "managed_environment_machine_incompatible" | "managed_environment_base_not_installation" | "managed_environment_resolution_pending" | "managed_environment_resolution_not_current" | "managed_environment_lock_changed" | "managed_environment_not_authorized" | "managed_environment_changed" | "managed_environment_log_expired" | "schedules_unavailable" | "schedule_invalid" | "schedule_not_activatable" | "schedule_changed" | "catalog_unavailable" | "offer_unavailable" | "demand_closed";
         };
         /**
-         * @description Permissoes de workspace (14): podem aparecer em allWorkspaces e em atribuicoes de workspace. client_share.request (071): pedir compartilhamento com pessoa externa (WORKSPACE_ADMIN).
+         * @description Permissoes de workspace (16): podem aparecer em allWorkspaces e em atribuicoes de workspace. client_share.request (071): pedir compartilhamento com pessoa externa (WORKSPACE_ADMIN). catalog.read e demand.request (081): consultar o catalogo (todos os papeis) e solicitar demandas gratuitas no ambiente (ORG_ADMIN e WORKSPACE_ADMIN).
          * @enum {string}
          */
-        WorkspacePermissionCode: "workspace.configure" | "role.assign_operator_viewer" | "automation.read" | "automation.execute" | "logs.read" | "automation.manage" | "automation.publish" | "client_share.request" | "workspace_parameter.read" | "workspace_parameter.manage" | "workspace_secret.read" | "workspace_secret.manage" | "automation_schedule.read" | "automation_schedule.manage";
+        WorkspacePermissionCode: "workspace.configure" | "role.assign_operator_viewer" | "automation.read" | "automation.execute" | "logs.read" | "automation.manage" | "automation.publish" | "client_share.request" | "workspace_parameter.read" | "workspace_parameter.manage" | "workspace_secret.read" | "workspace_secret.manage" | "automation_schedule.read" | "automation_schedule.manage" | "catalog.read" | "demand.request";
         /**
          * @description Permissoes organizacionais (10): so aparecem em organization.permissions.
          * @enum {string}
          */
         OrganizationOnlyPermissionCode: "org.manage" | "workspace.lifecycle" | "role.assign_admin_roles" | "external_access.manage" | "worker.manage" | "agent.manage" | "agent_credential.manage" | "worker_agent.assign" | "worker_workspace.authorize" | "identity.mfa.reset";
-        /** @description Catalogo completo de public.permissions (migrations 003, 004, 005, 008, 009, 014, 071): 24 codigos. */
+        /** @description Catalogo completo de public.permissions (migrations 003, 004, 005, 008, 009, 014, 071, 081): 26 codigos. */
         PermissionCode: components["schemas"]["WorkspacePermissionCode"] | components["schemas"]["OrganizationOnlyPermissionCode"];
         /** @enum {string} */
         RoleCode: "ORG_ADMIN" | "WORKSPACE_ADMIN" | "OPERATOR" | "VIEWER";
@@ -5814,6 +5955,8 @@ export interface components {
             managedEnvironmentAvailable?: boolean;
             /** @description AGENDAMENTO-001: a chave NEKKORA_AGENDAMENTOS ligada e a execucao remota disponivel. So indicacao para a tela; cada rota decide (404 schedules_unavailable). Ausente: indisponivel. */
             schedulesAvailable?: boolean;
+            /** @description CATALOGO-SALDO-001 (E1): a chave NEKKORA_CATALOGO ligada (Catalogo e Demandas). So indicacao para a tela; cada rota decide (404 catalog_unavailable). Ausente: indisponivel. */
+            catalogAvailable?: boolean;
         };
         /**
          * @description PLATFORM-LICENCIAMENTO-001. licensed: a organizacao esta no modelo por licenca - a capacidade e tecnica (limites iguais para todas) e NAO depende da ativacao pela operacao; o que habilita uma automacao e a licenca. legacy: modelo anterior, em que a ativacao libera a capacidade. A tela usa para nao dizer "aguardando ativacao: nenhum Worker pode ser registrado" a quem ja pode registrar.
@@ -7307,6 +7450,116 @@ export interface components {
             details: {
                 [key: string]: unknown;
             };
+        };
+        CatalogOffer: {
+            /** Format: uuid */
+            offerId: string;
+            /** @description Codigo estavel da oferta (por exemplo monitor, ai-piloto) */
+            code: string;
+            /**
+             * @description CONTRACT: oferta de contratacao (preco fixo); QUOTE: sob orcamento (demanda)
+             * @enum {string}
+             */
+            kind: "CONTRACT" | "QUOTE";
+            /** @description Versao vigente; enviada na demanda */
+            version: number;
+            title: string;
+            summary: string;
+            description: string;
+            includes: string[];
+            requirements: string[];
+            /** @description Custos adicionais discriminados (so a descricao) */
+            additionalCosts: string[];
+            price: components["schemas"]["CatalogPrice"];
+            /**
+             * @description REQUEST_QUOTE: aceita demanda. CONTRACTING_NOT_AVAILABLE: a contratacao ainda nao existe na Platform (E1); a tela NAO oferece botao de contratar.
+             * @enum {string}
+             */
+            availability: "REQUEST_QUOTE" | "CONTRACTING_NOT_AVAILABLE";
+        };
+        CatalogPrice: {
+            /**
+             * @description FIXED: valor exato; FROM: a partir de; ON_QUOTE: sob orcamento (sem valor)
+             * @enum {string}
+             */
+            mode: "FIXED" | "FROM" | "ON_QUOTE";
+            /**
+             * Format: int64
+             * @description Centavos de BRL (inteiro). Nulo em ON_QUOTE.
+             */
+            amountCents: number | null;
+            /** @enum {string} */
+            currency: "BRL";
+            /** @description Unidade do preco (por exemplo "por automacao por mes"). Nulo em ON_QUOTE. */
+            unit: string | null;
+        };
+        DemandWorkspace: {
+            /** Format: uuid */
+            workspaceId: string;
+            name: string;
+        };
+        DemandInput: {
+            /**
+             * Format: uuid
+             * @description Gerada pelo navegador; repetir com a MESMA chave depois de resposta perdida
+             */
+            requestKey: string;
+            /** Format: uuid */
+            offerId: string;
+            /** @description A versao que a pessoa viu */
+            offerVersion: number;
+            /** Format: uuid */
+            workspaceId: string;
+            title: string;
+            description: string;
+        };
+        DemandPerson: {
+            /** Format: uuid */
+            membershipId: string;
+            displayName: string;
+        };
+        DemandEvent: {
+            /** @enum {string} */
+            act: "SUBMITTED" | "REVIEW_STARTED" | "CANCELLED" | "CLOSED";
+            /** Format: date-time */
+            at: string;
+            /** @description Nulo = a Nekkora (REVIEW_STARTED, CLOSED) */
+            actor: components["schemas"]["DemandPerson"] | null;
+        };
+        Demand: {
+            /** Format: uuid */
+            demandId: string;
+            /**
+             * @description SUBMITTED recebida; IN_REVIEW em analise pela Nekkora; CANCELLED pela organizacao; CLOSED encerrada pela Nekkora (com closingNote)
+             * @enum {string}
+             */
+            state: "SUBMITTED" | "IN_REVIEW" | "CANCELLED" | "CLOSED";
+            /** Format: uuid */
+            workspaceId: string;
+            workspaceName: string;
+            offer: {
+                /** Format: uuid */
+                offerId: string;
+                code: string;
+                /** @description A versao vista ao solicitar */
+                version: number;
+                /** @description Titulo daquela versao */
+                title: string;
+            };
+            title: string;
+            description: string;
+            requestedBy: components["schemas"]["DemandPerson"];
+            cancelledBy: components["schemas"]["DemandPerson"] | null;
+            /** @description Resposta da Nekkora ao encerrar */
+            closingNote: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            closedAt: string | null;
+            /** @description Trilha (no detalhe, na consulta pela chave e nas respostas dos atos; nula na listagem) */
+            events: null | components["schemas"]["DemandEvent"][];
         };
     };
     responses: {
@@ -14961,6 +15214,266 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listCatalogOffers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ofertas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["CatalogOffer"][];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getCatalogOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                offer: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oferta */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogOffer"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listDemandWorkspaces: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ambientes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["DemandWorkspace"][];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listDemands: {
+        parameters: {
+            query?: {
+                /** @description open: so recebidas e em analise */
+                state?: "open" | "all";
+            };
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Demandas (sem a trilha: events nulo) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Demand"][];
+                    };
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    requestDemand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemandInput"];
+            };
+        };
+        responses: {
+            /** @description Repeticao: a demanda ja existia com esta chave */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Demand"];
+                };
+            };
+            /** @description Solicitada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Demand"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getDemandByKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Demanda */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Demand"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getDemand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                demand: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Demanda */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Demand"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    cancelDemand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                demand: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Demand"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["RateLimited"];
             503: components["responses"]["ServiceUnavailable"];
         };

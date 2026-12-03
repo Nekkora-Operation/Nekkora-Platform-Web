@@ -1,0 +1,7 @@
+# CATALOGO-SALDO-001 (E1) — complemento do laboratório DESCARTÁVEL: a chave do Catálogo e das Demandas (desligada por padrão, como
+# no produto). No laboratório, liga com LAB_CATALOGO=true em segredos.env. Não gera cobrança, crédito, contratação nem licença; as
+# ofertas entram pelo procedimento do migrador (ops/catalogo/catalogo.sh na API). Só para ensaio-*.
+services:
+  platform:
+    environment:
+      NEKKORA_CATALOGO: ${LAB_CATALOGO:-false}

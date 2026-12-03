@@ -5,6 +5,7 @@ import { Alert, AppShell, Button, Link, Logo, Text, UserMenu, type AppNavGroup }
 import { ThemeCycleButton } from '../components/AppearanceSection';
 import { isApiError } from '../api/http';
 import { getMyPermissions } from '../api/permissions';
+import { listDemandWorkspaces } from '../api/catalog';
 import { recentOrganizations } from '../api/identity';
 import type { MyPermissions, PermissionCode } from '../api/v1';
 import { identityPath } from '../auth/flow';
@@ -72,12 +73,14 @@ function useStickyHeaderOffset() {
 function sectionOf(
   pathname: string,
   org: string,
-): 'inicio' | 'conta' | 'execucoes' | 'workspaces' | 'agendamentos' | 'pessoas' | 'workers' | 'operador' | 'licencas' | 'pedidos' | null {
+): 'inicio' | 'conta' | 'execucoes' | 'workspaces' | 'agendamentos' | 'catalogo' | 'demandas' | 'pessoas' | 'workers' | 'operador' | 'licencas' | 'pedidos' | null {
   if (pathname === orgPath.home(org)) return 'inicio';
   const rest = pathname.slice(orgPath.home(org).length);
   if (rest === '/execucoes' || rest.startsWith('/execucoes/') || rest.startsWith('/execucoes-remotas/') || rest.startsWith('/execucoes-locais/')) return 'execucoes';
   if (rest === '/workspaces' || rest.startsWith('/workspaces/') || rest.startsWith('/automacoes/') || rest.startsWith('/versoes/')) return 'workspaces';
   if (rest === '/agendamentos' || rest.startsWith('/agendamentos/')) return 'agendamentos';
+  if (rest === '/catalogo' || rest.startsWith('/catalogo/')) return 'catalogo';
+  if (rest === '/demandas' || rest.startsWith('/demandas/')) return 'demandas';
   // PLATFORM-FLUXO-002: Membros, Convites, Clientes, Concessões e Auditoria de acessos ficam em "Pessoas e acessos"
   // (os endereços antigos redirecionam)
   if (
@@ -103,6 +106,9 @@ function titleFor(pathname: string, org: string): string {
   if (rest.startsWith('/execucoes/')) return 'Execução';
   if (rest === '/execucoes') return 'Execuções';
   if (rest === '/agendamentos' || rest.startsWith('/agendamentos/')) return 'Agendamentos';
+  if (rest === '/catalogo' || rest.startsWith('/catalogo/')) return 'Catálogo';
+  if (rest === '/demandas') return 'Demandas';
+  if (rest.startsWith('/demandas/')) return 'Demanda';
   if (rest.startsWith('/workspaces/')) return 'Ambiente de trabalho';
   if (rest === '/workspaces') return 'Ambientes de trabalho';
   if (rest.startsWith('/automacoes/')) return 'Automação';
@@ -173,6 +179,23 @@ export function InternalShell() {
   const { workspaces, reloadWorkspaces, loadMoreWorkspaces, restartWorkspaces } = useVisibleWorkspaces(org, expired);
   const section = sectionOf(pathname, org);
   const schedulesAvailable = me.schedulesAvailable === true;
+  // CATALOGO-SALDO-001 (E1): Catálogo e Demandas só com a chave ligada na Platform; "Demandas" só para quem pode solicitar em
+  // algum ambiente de trabalho (a API diz quais). Qualquer falha nessa leitura = o item não aparece (o endereço direto decide).
+  const catalogAvailable = me.catalogAvailable === true;
+  const [canRequestDemands, setCanRequestDemands] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    setCanRequestDemands(false);
+    if (!catalogAvailable) return;
+    listDemandWorkspaces(org)
+      .then((r) => {
+        if (alive) setCanRequestDemands(r.items.length > 0);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [org, catalogAvailable]);
   const membershipId = permissions.status === 'ready' ? permissions.data.membershipId : null;
   // registro de operações incertas: vínculo desta organização (outra pessoa ou organização não encontra o registro)
   // definido já na renderização (atribuição idempotente): os efeitos das páginas filhas rodam ANTES dos efeitos deste
@@ -233,6 +256,24 @@ export function InternalShell() {
           : []),
       ],
     },
+    // CATALOGO-SALDO-001 (E1): catálogo (catalog.read: todos os papéis) e demandas (demand.request em algum ambiente)
+    ...(catalogAvailable && permissions.status === 'ready' &&
+    (permissions.data.organization.permissions.includes('catalog.read') ||
+      permissions.data.allWorkspaces.permissions.includes('catalog.read') ||
+      permissions.data.hasWorkspaceAssignments)
+      ? [
+          {
+            id: 'servicos',
+            label: 'Serviços Nekkora',
+            items: [
+              { id: 'catalogo', label: 'Catálogo', href: orgPath.catalog(org), icon: 'box' as const, active: section === 'catalogo' },
+              ...(canRequestDemands
+                ? [{ id: 'demandas', label: 'Demandas', href: orgPath.demands(org), icon: 'message' as const, active: section === 'demandas' }]
+                : []),
+            ],
+          },
+        ]
+      : []),
     {
       id: 'execucao-local',
       label: 'Execução local',

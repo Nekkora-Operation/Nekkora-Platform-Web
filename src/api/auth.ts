@@ -26,6 +26,8 @@ export interface Me {
   managedEnvironmentAvailable?: boolean;
   /** AGENDAMENTO-001: os Agendamentos estão ligados (chave NEKKORA_AGENDAMENTOS e execução remota); ausente = indisponível. */
   schedulesAvailable?: boolean;
+  /** CATALOGO-SALDO-001 (E1): Catálogo e Demandas ligados (chave NEKKORA_CATALOGO); ausente = indisponível. */
+  catalogAvailable?: boolean;
   /** LICENCIAMENTO-002 (075): organização bloqueada pela Nekkora; ausente (API anterior ao campo) = não bloqueada. */
   organizationHeldByNekkora?: boolean;
 }
