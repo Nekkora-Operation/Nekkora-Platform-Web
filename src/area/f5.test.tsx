@@ -401,13 +401,18 @@ describe('ambientes de trabalho, automações e versões', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Operações' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Operações' })).toBeInTheDocument();
     await screen.findByRole('region', { name: 'Automações do ambiente de trabalho' });
-    expect(screen.getByText('Sem cliente')).toBeInTheDocument();
+    // AMBIENTE-UI-001: os dados do ambiente ficam no diálogo "Detalhes do ambiente"
+    expect(screen.queryByText('Sem cliente')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Detalhes' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Detalhes do ambiente' })).getByText('Sem cliente')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Detalhes do ambiente' }), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Detalhes do ambiente' })).toBeNull());
     expect(tableRows('Automações do ambiente de trabalho').map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual([
       'Backup dos arquivos de operação',
       'Limpeza de temporários',
       'Relatório de capacidade',
     ]);
-    expect(screen.getByRole('link', { name: 'Ver execuções deste ambiente de trabalho' })).toHaveAttribute('href', `${base}/execucoes?aba=historico&workspace=${ws('operacoes')}`);
+    expect(screen.getByRole('link', { name: 'Ver execuções deste ambiente' })).toHaveAttribute('href', `${base}/execucoes?aba=historico&workspace=${ws('operacoes')}`);
 
     fireEvent.click(screen.getByRole('link', { name: 'Backup dos arquivos de operação' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Backup dos arquivos de operação' })).toBeInTheDocument();

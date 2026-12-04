@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useWorkspacePermissions } from '../../area/useWorkspacePermissions';
 import { PermissionsUnverified } from '../../area/PermissionsUnverified';
-import { LocalRunAuthorizations } from '../agents/LocalRunAuthorizations';
 import { RemoteMachines } from '../agents/RemoteMachines';
-import { Link as RouterLink, useParams } from 'react-router';
-import { Button, Card, DescriptionList, Heading, Link, LoadMore, Stack, StateView, Table, type TableColumn } from 'nekkora-lib';
+import { useParams } from 'react-router';
+import { Alert, Button, DescriptionList, Dialog, Heading, LoadMore, Stack, StateView, Table, type TableColumn } from 'nekkora-lib';
+import { useInternalArea } from '../../area/InternalShell';
 import { isApiError } from '../../api/http';
 import { getWorkspace, listAutomations } from '../../api/product';
 import type { Automation } from '../../api/v1';
@@ -13,7 +13,7 @@ import { orgPath } from '../../auth/organization';
 import { useSession } from '../../area/session';
 import { useCursorList } from '../../hooks/useCursorList';
 import { useResource } from '../../hooks/useResource';
-import { RouteLink, DateTimeText, errorOf, errorText, isMissing, isSubordinateGone, LoadErrorState, NotFoundState, PageHeader, ResourceStatusBadge, useBackState, useBackTarget, useExpiresOn } from './shared';
+import { RouteButton, RouteLink, DateTimeText, errorOf, errorText, isMissing, isSubordinateGone, LoadErrorState, NotFoundState, PageHeader, ResourceStatusBadge, useBackState, useBackTarget, useExpiresOn } from './shared';
 
 const PAGE = 25;
 
@@ -36,6 +36,11 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
     setOpenHandled(true);
     if (canManage) navigate(orgPath.newAutomation(org, workspaceId), { replace: true });
   }
+  // AMBIENTE-UI-001: o atalho para Licenças e automações só aparece para quem pode abrir essa área (org.manage, como no menu)
+  const { permissions: orgPermissions } = useInternalArea();
+  const canOpenLicenses = orgPermissions.status === 'ready' && orgPermissions.data.organization.permissions.includes('org.manage');
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailsButton = useRef<HTMLButtonElement>(null);
   const back = useBackTarget(orgPath.workspaces(org));
   const backState = useBackState();
   const [refresh, setRefresh] = useState(0);
@@ -97,44 +102,43 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
         title={w.name}
         subtitle="Ambiente de trabalho"
         back={backLink}
+        notice={
+          <Alert tone="info" title="Ative suas automações para liberar a execução e o monitoramento.">
+            Quem administra a organização pode escolher as automações e as máquinas autorizadas em Administração › Licenças e automações.
+            {canOpenLicenses && (
+              <>
+                {' '}
+                <RouteLink to={orgPath.licenses(org)}>Abrir Licenças e automações</RouteLink>
+              </>
+            )}
+          </Alert>
+        }
         onRefresh={onRefresh}
         refreshing={workspace.refreshing}
         actions={
-          canManage && w.status === 'active' ? (
-            <Button size="sm" leftIcon="plus" onClick={() => navigate(orgPath.newAutomation(org, workspaceId))}>
-              Criar automação
+          <>
+            <Button ref={detailsButton} variant="secondary" size="sm" onClick={() => setDetailsOpen(true)}>
+              Detalhes
             </Button>
-          ) : undefined
+            {canManage && w.status === 'active' && (
+              <Button size="sm" leftIcon="plus" onClick={() => navigate(orgPath.newAutomation(org, workspaceId))}>
+                Criar automação
+              </Button>
+            )}
+          </>
         }
       />
-      {perms.status === 'unknown' && <PermissionsUnverified actions="Criar automação e a execução local" onRetry={perms.retry} />}
-      <Card variant="surface" padding="lg">
-        <Stack gap={4}>
-          <DescriptionList
-            items={[
-              { key: 'estado', term: 'Estado', description: <ResourceStatusBadge status={w.status} /> },
-              { key: 'cliente', term: 'Cliente', description: w.client?.name ?? 'Sem cliente' },
-              { key: 'descricao', term: 'Descrição', description: w.description, wide: true },
-              { key: 'criado', term: 'Criado em', description: <DateTimeText iso={w.createdAt} /> },
-              { key: 'atualizado', term: 'Atualizado em', description: <DateTimeText iso={w.updatedAt} /> },
-            ]}
-          />
-          <div className="pw-prod__links">
-            <Link as={RouterLink} to={`${orgPath.executions(org)}?aba=historico&workspace=${encodeURIComponent(w.workspaceId)}`} arrow>
-              Ver execuções deste ambiente de trabalho
-            </Link>
-          </div>
-        </Stack>
-      </Card>
-
-      <LocalRunAuthorizations workspaceId={w.workspaceId} canExecute={perms.status === 'ready' && perms.has('automation.execute')} />
-
-      {perms.status === 'ready' && perms.has('automation.execute') && <RemoteMachines workspaceId={w.workspaceId} />}
+      {perms.status === 'unknown' && <PermissionsUnverified actions="Criar automação e as máquinas habilitadas" onRetry={perms.retry} />}
 
       <section className="pw-prod__section" aria-labelledby="automacoes-titulo">
-        <Heading level={2} id="automacoes-titulo" className="pw-prod__section-title">
-          Automações
-        </Heading>
+        <div className="pw-prod__section-head">
+          <Heading level={2} id="automacoes-titulo" className="pw-prod__section-title">
+            Automações
+          </Heading>
+          <RouteButton to={`${orgPath.executions(org)}?aba=historico&workspace=${encodeURIComponent(w.workspaceId)}`} variant="secondary" size="sm">
+            Ver execuções deste ambiente
+          </RouteButton>
+        </div>
         {automations.status === 'loading' ? (
           <StateView status="loading" title="Carregando automações…" />
         ) : automations.status === 'error' ? (
@@ -159,6 +163,20 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
           </>
         )}
       </section>
+
+      {perms.status === 'ready' && perms.has('automation.execute') && <RemoteMachines workspaceId={w.workspaceId} />}
+
+      <Dialog open={detailsOpen} title="Detalhes do ambiente" onClose={() => setDetailsOpen(false)} returnFocus={detailsButton}>
+        <DescriptionList
+          items={[
+            { key: 'estado', term: 'Estado', description: <ResourceStatusBadge status={w.status} /> },
+            { key: 'cliente', term: 'Cliente', description: w.client?.name ?? 'Sem cliente' },
+            { key: 'descricao', term: 'Descrição', description: w.description, wide: true },
+            { key: 'criado', term: 'Criado em', description: <DateTimeText iso={w.createdAt} /> },
+            { key: 'atualizado', term: 'Atualizado em', description: <DateTimeText iso={w.updatedAt} /> },
+          ]}
+        />
+      </Dialog>
     </Stack>
   );
 }

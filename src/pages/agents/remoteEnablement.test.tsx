@@ -284,13 +284,13 @@ describe('Workspace: máquinas habilitadas para execução remota (T01a)', () =>
     await open();
     await waitFor(() => expect(api.sent('GET', MACHINES).length).toBeGreaterThan(0));
     expect(section()).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Autorizações de execução local' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Automações', level: 2 })).toBeInTheDocument();
   });
 
   it('sem automation.execute no ambiente de trabalho, a lista nem é pedida', async () => {
     setup(['automation.read']);
     await open();
-    await screen.findByRole('heading', { name: 'Autorizações de execução local' });
+    await screen.findByRole('heading', { name: 'Automações', level: 2 });
     expect(api.sent('GET', MACHINES)).toEqual([]);
     expect(section()).toBeNull();
   });
