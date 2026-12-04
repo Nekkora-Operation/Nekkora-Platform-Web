@@ -229,3 +229,30 @@ test('temas: Nekkora Light, Nekkora Dark e Sakura Dark; axe e foco visível em c
     expect(ring, `foco visível no tema ${theme}`).toBe(true);
   }
 });
+
+test('o card inteiro é clicável (não só o nome), com um só ponto de foco por card', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await enterAdmin(page);
+  await openWs(page, 'financeiro', 'Financeiro — Conciliação');
+  const card = cards(page).filter({ hasText: 'Fechamento mensal' });
+  // clique no rodapé (fora do nome) abre a automação: o link do nome cobre o card (por isso o clique é pelas coordenadas)
+  const foot = await box(card.getByText(/^Atualizada em /));
+  await page.mouse.click(foot.x + foot.width / 2, foot.y + foot.height / 2);
+  await expect(page.getByRole('heading', { level: 1, name: 'Fechamento mensal' })).toBeVisible();
+  await page.goBack();
+  await expect(cards(page)).toHaveCount(3);
+  // clique no canto inferior direito do card também
+  const b = await box(cards(page).filter({ hasText: 'Conciliação bancária diária' }));
+  await page.mouse.click(b.x + b.width - 8, b.y + b.height - 8);
+  await expect(page.getByRole('heading', { level: 1, name: 'Conciliação bancária diária' })).toBeVisible();
+  await page.goBack();
+  await expect(cards(page)).toHaveCount(3);
+  // teclado: continua um só link por card; com o foco nele, o card inteiro mostra o anel de foco
+  for (const c of await cards(page).all()) await expect(c.getByRole('link')).toHaveCount(1);
+  await page.getByRole('link', { name: 'Ver execuções deste ambiente' }).focus();
+  await page.keyboard.press('Tab');
+  await expect(cards(page).first().getByRole('link')).toBeFocused();
+  const shadow = await cards(page).first().locator('article').evaluate((el) => getComputedStyle(el).boxShadow);
+  expect(shadow).not.toBe('none');
+  await capture(page, 'desktop-card-com-foco');
+});
