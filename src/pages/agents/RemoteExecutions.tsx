@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Alert, Badge, Button, Card, Checkbox, Heading, Input, Select, Stack, Table, Text, Textarea, type TableColumn, type Tone } from 'nekkora-lib';
+import { Alert, Badge, Button, Card, Checkbox, Heading, Input, Link, Select, Stack, Table, Text, Textarea, type TableColumn, type Tone } from 'nekkora-lib';
 import {
   cancelRemoteExecution,
   checkRemoteMachineDependencies,
@@ -21,11 +21,10 @@ import {
 import { listLocalRunAuthorizations, listRemoteMachinePythonEnvironments, type PythonEnvironment } from '../../api/agents';
 import { ApiError, isApiError } from '../../api/http';
 import { useSession } from '../../area/session';
-import { orgPath } from '../../auth/organization';
 import { StepUpDialog } from '../../components/StepUpDialog';
 import { usePolling } from '../../hooks/usePolling';
 import { accessRefusal, orgStepUp } from '../access/shared';
-import { DateTimeText, RouteLink } from '../product/shared';
+import { DateTimeText } from '../product/shared';
 import { RemoteLogs } from './RemoteLogs';
 import { RemoteResults } from './RemoteResults';
 import './agents.css';
@@ -433,7 +432,8 @@ export function RemoteExecutions({
   /** A ação que resolve o que falta — oferecida só a quem pode fazê-la. */
   const action = (m: RemoteMissing, c: RemoteCandidate) => {
     if (m === 'REQUIREMENTS_NOT_DECLARED' || m === 'REQUIREMENTS_CONFLICT')
-      return canManage ? <RouteLink to={orgPath.automation(org, automationId)}>Declarar as dependências na automação</RouteLink> : 'Peça a quem gerencia esta automação.';
+      // AUTOMACAO-UI-001: as dependências são declaradas em cada versão, na seção "Dependências Python" desta mesma página
+      return canManage ? <Link href="#dependencias-titulo">Declarar as dependências desta versão</Link> : 'Peça a quem gerencia esta automação.';
     if (m === 'AUTHORIZATION_MISSING' || m === 'AUTHORIZATION_REVOKED' || m === 'AUTHORIZATION_EXPIRED')
       return canExecute
         ? `Autorize a execução local desta versão para a máquina ${c.workerName}, em "Autorizações de execução local", nesta página.`

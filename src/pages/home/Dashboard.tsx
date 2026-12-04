@@ -60,7 +60,8 @@ type Load<T> = { status: 'loading' } | { status: 'ready'; data: T } | { status: 
 
 // ------------------------------------------------------------------ métricas
 
-function Metric({ icon, tone, label, value, caption }: { icon: IconName; tone: Tone; label: string; value: string; caption?: ReactNode }) {
+/** Card de um indicador (também usado no resumo da página da automação, AUTOMACAO-UI-001). */
+export function Metric({ icon, tone, label, value, caption }: { icon: IconName; tone: Tone; label: string; value: string; caption?: ReactNode }) {
   return (
     <Card variant="surface" padding="lg" className="pw-dash__metric">
       <Stack direction="row" gap={4} align="flex-start">

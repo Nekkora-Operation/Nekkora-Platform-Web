@@ -1,6 +1,6 @@
-import { useState } from 'react';
-import { Link as RouterLink, useNavigate, useParams } from 'react-router';
-import { Badge, Button, Card, DescriptionList, Heading, Link, LoadMore, Stack, StateView, Table, type TableColumn } from 'nekkora-lib';
+import { useRef, useState } from 'react';
+import { useNavigate, useParams } from 'react-router';
+import { Badge, Button, Heading, LoadMore, Stack, StateView, Table, type TableColumn } from 'nekkora-lib';
 import { isApiError } from '../../api/http';
 import { useWorkspacePermissions } from '../../area/useWorkspacePermissions';
 import { PermissionsUnverified } from '../../area/PermissionsUnverified';
@@ -11,11 +11,10 @@ import { useInternalArea } from '../../area/InternalShell';
 import { useSession } from '../../area/session';
 import { useCursorList } from '../../hooks/useCursorList';
 import { useResource } from '../../hooks/useResource';
-import { LocalRunAuthorizations } from '../agents/LocalRunAuthorizations';
 import { ShareAutomationPanel } from '../access/ShareRequests';
-import { RuntimeRequirements } from './RuntimeRequirements';
-import { RemoteUnavailableNotice, useRemoteExecutionAvailable } from '../../components/RemoteUnavailable';
-import { DateTimeText, errorOf, errorText, isMissing, isSubordinateGone, LoadErrorState, NotFoundState, PageHeader, ResourceStatusBadge, RouteLink, useBackTarget, useExpiresOn } from './shared';
+import { AutomationDetailsDialog } from './AutomationDetailsDialog';
+import { AutomationExecutionSummary } from './AutomationExecutionSummary';
+import { DateTimeText, errorOf, errorText, isMissing, isSubordinateGone, LoadErrorState, NotFoundState, PageHeader, RouteButton, RouteLink, useBackTarget, useExpiresOn } from './shared';
 
 const PAGE = 25;
 
@@ -25,17 +24,22 @@ export function AutomationDetailPage() {
 }
 
 /**
- * Detalhe da automação (L04, sem comando nem criador: DC-08/09) e versões (L05, paginadas, versionNumber desc). Cada versão
- * abre o detalhe do ciclo de vida (pacote e publicação). T09: no máximo um rascunho por automação. Sem rascunho, "Nova
- * versão" só abre o formulário (nada é gravado até a Platform aceitar o ZIP); com rascunho, "Continuar rascunho" leva a
- * ele (automation.manage no workspace).
+ * Página da automação (AUTOMACAO-UI-001): cabeçalho com "Detalhes", "Ver execuções desta automação" e "Atualizar"; resumo de
+ * execuções (últimos 7 dias, em andamento agora e a última execução); versões (L05, paginadas, versionNumber desc). O cadastro
+ * (L04, sem comando nem criador: DC-08/09) e o monitoramento externo ficam no diálogo "Detalhes da automação". As
+ * dependências Python ficam só na página de cada versão.
+ *
+ * T09: no máximo um rascunho por automação. Sem rascunho, "Nova versão" só abre o formulário (nada é gravado até a Platform
+ * aceitar o ZIP); com rascunho, "Continuar rascunho" leva a ele (automation.manage no workspace).
  */
 function AutomationDetail({ automationId }: { automationId: string }) {
   const { org, expired } = useSession();
-  const remoteAvailable = useRemoteExecutionAvailable();
   const { workspaces } = useInternalArea();
   const navigate = useNavigate();
   const [refresh, setRefresh] = useState(0);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [summaryGone, setSummaryGone] = useState(false);
+  const detailsButton = useRef<HTMLButtonElement>(null);
   const automation = useResource(() => getAutomation(org, automationId), [org, automationId]);
   const versions = useCursorList<AutomationVersion>(
     (cursor) => listAutomationVersions(org, automationId, { limit: PAGE, cursor }),
@@ -48,10 +52,12 @@ function AutomationDetail({ automationId }: { automationId: string }) {
   const canExecute = perms.status === 'ready' && perms.has('automation.execute');
   // 071: membro com client_share.request no ambiente pede o compartilhamento com pessoa externa (outra pessoa aprova)
   const canShare = perms.status === 'ready' && perms.has('client_share.request');
+  // execuções: leitura da automação no ambiente (a API decide; sem conferir as permissões, tenta e a API responde)
+  const canReadExecutions = perms.status === 'unknown' || (perms.status === 'ready' && perms.has('automation.read'));
   const back = useBackTarget(workspaceId ? orgPath.workspace(org, workspaceId) : orgPath.workspaces(org));
 
   useExpiresOn(errorOf(automation), versions.error);
-  const gone = (automation.status === 'error' && isMissing(automation.error)) || isSubordinateGone(versions.error);
+  const gone = (automation.status === 'error' && isMissing(automation.error)) || isSubordinateGone(versions.error) || summaryGone;
 
   const onRefresh = () => {
     automation.refresh();
@@ -90,44 +96,27 @@ function AutomationDetail({ automationId }: { automationId: string }) {
 
   return (
     <Stack gap={6}>
-      <PageHeader title={a.name} subtitle="Automação" back={{ to: back, label: workspaceName ? `Voltar para ${workspaceName}` : 'Voltar para o ambiente de trabalho' }} onRefresh={onRefresh} refreshing={automation.refreshing} />
-      <Card variant="surface" padding="lg">
-        <Stack gap={4}>
-          <DescriptionList
-            items={[
-              { key: 'estado', term: 'Estado', description: <ResourceStatusBadge status={a.status} /> },
-              {
-                key: 'workspace',
-                term: 'Ambiente de trabalho',
-                description: (
-                  <Link as={RouterLink} to={orgPath.workspace(org, a.workspaceId)}>
-                    {workspaceName ?? 'Abrir ambiente de trabalho'}
-                  </Link>
-                ),
-              },
-              {
-                key: 'publicada',
-                term: 'Última versão publicada',
-                description: a.latestPublishedVersion ? (
-                  <>
-                    versão {a.latestPublishedVersion.versionNumber}, em <DateTimeText iso={a.latestPublishedVersion.publishedAt} />
-                  </>
-                ) : (
-                  'Nenhuma versão publicada'
-                ),
-              },
-              { key: 'descricao', term: 'Descrição', description: a.description, wide: true },
-              { key: 'criada', term: 'Criada em', description: <DateTimeText iso={a.createdAt} /> },
-              { key: 'atualizada', term: 'Atualizada em', description: <DateTimeText iso={a.updatedAt} /> },
-            ]}
-          />
-          <div className="pw-prod__links">
-            <Link as={RouterLink} to={`${orgPath.executions(org)}?aba=historico&automacao=${encodeURIComponent(a.automationId)}`} arrow>
-              Ver execuções desta automação
-            </Link>
-          </div>
-        </Stack>
-      </Card>
+      <PageHeader
+        title={a.name}
+        subtitle="Automação"
+        back={{ to: back, label: workspaceName ? `Voltar para ${workspaceName}` : 'Voltar para o ambiente de trabalho' }}
+        onRefresh={onRefresh}
+        refreshing={automation.refreshing}
+        actions={
+          <>
+            <Button ref={detailsButton} variant="secondary" size="sm" leftIcon="info" onClick={() => setDetailsOpen(true)}>
+              Detalhes
+            </Button>
+            {canReadExecutions && (
+              <RouteButton to={`${orgPath.executions(org)}?aba=historico&automacao=${encodeURIComponent(a.automationId)}`} variant="secondary" size="sm">
+                Ver execuções desta automação
+              </RouteButton>
+            )}
+          </>
+        }
+      />
+
+      <AutomationExecutionSummary automationId={a.automationId} enabled={canReadExecutions} refresh={refresh} onGone={() => setSummaryGone(true)} />
 
       <section className="pw-prod__section" aria-labelledby="versoes-titulo">
         <div className="pw-prod__header-row">
@@ -145,7 +134,7 @@ function AutomationDetail({ automationId }: { automationId: string }) {
               </Button>
             ))}
         </div>
-        {perms.status === 'unknown' && <PermissionsUnverified actions="Nova versão, Continuar rascunho e a execução local" onRetry={perms.retry} />}
+        {perms.status === 'unknown' && <PermissionsUnverified actions="Nova versão, Continuar rascunho e Revogar o monitoramento" onRetry={perms.retry} />}
         {versions.status === 'loading' ? (
           <StateView status="loading" title="Carregando versões…" />
         ) : versions.status === 'error' ? (
@@ -171,17 +160,17 @@ function AutomationDetail({ automationId }: { automationId: string }) {
         )}
       </section>
 
-      {/* EXECUCAO-REMOTA-001 (T01c): dependências declaradas na Platform; não mudam o pacote publicado */}
-      {remoteAvailable ? (
-        <RuntimeRequirements automationId={a.automationId} canManage={canManage} />
-      ) : (
-        <RemoteUnavailableNotice detail="Por isso, as dependências de execução (o que a máquina precisa ter para executar a pedido da Platform) não aparecem aqui." />
-      )}
-
-      {/* AGENT-PYTHON-001 (030): monitoramento de um Python externo disparado pelo agendador do cliente */}
-      <LocalRunAuthorizations workspaceId={a.workspaceId} automation={{ automationId: a.automationId, name: a.name }} canExecute={canExecute} />
-
       {canShare && a.status === 'active' && <ShareAutomationPanel org={org} automationId={a.automationId} automationName={a.name} onUnauthenticated={expired} />}
+
+      <AutomationDetailsDialog
+        open={detailsOpen}
+        onClose={() => setDetailsOpen(false)}
+        onReopen={() => setDetailsOpen(true)}
+        returnFocus={detailsButton}
+        automation={a}
+        workspaceName={workspaceName}
+        canExecute={canExecute}
+      />
     </Stack>
   );
 }

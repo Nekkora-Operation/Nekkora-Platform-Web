@@ -2553,6 +2553,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/o/{org}/automations/{automationId}/execution-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Resumo das execucoes de UMA automacao: periodo, em andamento agora e a mais recente (automation.read no ambiente dela)
+         * @description Para a pagina da automacao. Agregacao feita no banco sobre TODAS as execucoes da automacao - nunca a soma de uma pagina de lista. Mesmas quatro origens e mesma definicao de execucao do resumo da organizacao (getExecutionSummary): um pedido, nunca uma tentativa; a solicitacao remota vale pela ULTIMA tentativa. Situacoes: as do acompanhamento (listActivity), em que no_error_signaled (Python externo que terminou com codigo 0 SEM sinal de sucesso) fica separado de succeeded (sucesso confirmado). period: execucoes pedidas em [from, to), pela data em que a Platform registrou o pedido (a mesma do Inicio); a soma das sete situacoes e o total. inProgressNow: o que esta em andamento AGORA, sem periodo (uma execucao pedida antes da janela continua contando); running = o processo da automacao ja comecou, waiting = ainda aguarda o inicio (na fila, oferecida, preparando, iniciando, pedido ao Agent ainda sem decisao). Resultado desconhecido nao reconciliado e unconfirmed, nunca em andamento. lastExecution: a execucao pedida mais recentemente em TODO o historico (nulo sem nenhuma), com a versao quando houver; id nulo para o pedido ao Agent anterior que nao virou execucao (sem tela de detalhe). Automacao inexistente, de outra organizacao ou de ambiente sem automation.read: 404. Conta externa: 403. from e to obrigatorios, com fuso; to depois de from; periodo de ate 366 dias. Nao grava nada.
+         */
+        get: operations["getAutomationExecutionSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/o/{org}/automations/{automationId}/versions": {
         parameters: {
             query?: never;
@@ -4828,6 +4848,85 @@ export interface components {
                 localAgent: components["schemas"]["ExecutionCounts"];
                 remote: components["schemas"]["ExecutionCounts"];
             };
+        };
+        AutomationExecutionSummary: {
+            /** Format: uuid */
+            automationId: string;
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+            /** @description Execucoes pedidas em [from, to), por situacao; a soma das sete e o total */
+            period: {
+                /** Format: int64 */
+                total: number;
+                /**
+                 * Format: int64
+                 * @description Sucesso confirmado
+                 */
+                succeeded: number;
+                /**
+                 * Format: int64
+                 * @description Terminou com codigo 0 sem sinal de sucesso: nao e sucesso confirmado
+                 */
+                noErrorSignaled: number;
+                /**
+                 * Format: int64
+                 * @description O processo da automacao falhou ou estourou o tempo
+                 */
+                failed: number;
+                /**
+                 * Format: int64
+                 * @description Terminou sem resultado confirmado
+                 */
+                unconfirmed: number;
+                /** Format: int64 */
+                cancelled: number;
+                /**
+                 * Format: int64
+                 * @description Recusada, expirada, bloqueada ou que falhou antes de o processo existir
+                 */
+                notStarted: number;
+                /** Format: int64 */
+                inProgress: number;
+            };
+            /** @description Em andamento agora, sem periodo; total = running + waiting */
+            inProgressNow: {
+                /** Format: int64 */
+                total: number;
+                /**
+                 * Format: int64
+                 * @description O processo da automacao ja comecou
+                 */
+                running: number;
+                /**
+                 * Format: int64
+                 * @description Pedida e ainda sem inicio do processo
+                 */
+                waiting: number;
+            };
+            /** @description A execucao pedida mais recentemente em todo o historico */
+            lastExecution: {
+                /**
+                 * @description Origem; decide a pagina de detalhe (como em ActivityItem)
+                 * @enum {string}
+                 */
+                kind: "platform" | "local_agent" | "local_request" | "remote";
+                /**
+                 * Format: uuid
+                 * @description Nulo para local_request (pedido ao Agent anterior sem tela de detalhe)
+                 */
+                id: string | null;
+                /** @enum {string} */
+                outcome: "succeeded" | "failed" | "in_progress" | "cancelled" | "not_started" | "unconfirmed" | "no_error_signaled";
+                /** @description Resultado desconhecido ainda nao reconciliado */
+                attention: boolean;
+                /** Format: date-time */
+                requestedAt: string;
+                /** Format: uuid */
+                automationVersionId: string | null;
+                versionNumber: number | null;
+            } | null;
         };
         OrganizationAutomation: {
             /** Format: uuid */
@@ -12520,6 +12619,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Automation"];
+                };
+            };
+            400: components["responses"]["InvalidRequest"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["CatalogInconsistent"];
+        };
+    };
+    getAutomationExecutionSummary: {
+        parameters: {
+            query: {
+                /** @description inclusivo, com fuso */
+                from: string;
+                /** @description exclusivo, com fuso */
+                to: string;
+            };
+            header?: never;
+            path: {
+                /** @description malformado -> 401 (nenhuma sessao e resolvida) */
+                org: components["parameters"]["Org"];
+                /** @description malformado -> 400 */
+                automationId: components["parameters"]["AutomationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resumo da automacao */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationExecutionSummary"];
                 };
             };
             400: components["responses"]["InvalidRequest"];

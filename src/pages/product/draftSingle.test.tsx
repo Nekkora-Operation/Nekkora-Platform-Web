@@ -261,7 +261,7 @@ describe('um único rascunho por automação (T09)', () => {
     );
     await openAutomation();
     const alert = await screen.findByText('Não foi possível verificar suas permissões neste ambiente de trabalho agora.');
-    expect(alert.closest('[role="alert"], [role="status"], .nk-alert')).toHaveTextContent(/Nova versão, Continuar rascunho e a execução local só aparecem depois dessa verificação/);
+    expect(alert.closest('[role="alert"], [role="status"], .nk-alert')).toHaveTextContent(/Nova versão, Continuar rascunho e Revogar o monitoramento só aparecem depois dessa verificação/);
     expect(screen.queryByRole('button', { name: 'Nova versão' })).toBeNull();
     expect(screen.queryByText(/Você não tem permissão/)).toBeNull();
     fail = false;
