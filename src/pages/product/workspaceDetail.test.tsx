@@ -89,7 +89,7 @@ afterEach(() => vi.unstubAllGlobals());
 async function open() {
   renderApp(`/o/${ORG}/workspaces/${WS}`);
   await screen.findByRole('heading', { name: 'Financeiro', level: 1 });
-  await screen.findByRole('region', { name: 'Automações do ambiente de trabalho' });
+  await screen.findByRole('list', { name: 'Automações do ambiente de trabalho' });
 }
 
 /** true se `a` vem antes de `b` no documento. */
@@ -106,7 +106,7 @@ describe('AMBIENTE-UI-001: disposição da página do ambiente de trabalho', () 
     const refresh = screen.getByRole('button', { name: 'Atualizar' });
     const section = screen.getByRole('heading', { name: 'Automações', level: 2 });
     const executions = screen.getByRole('link', { name: 'Ver execuções deste ambiente' });
-    const list = screen.getByRole('region', { name: 'Automações do ambiente de trabalho' });
+    const list = screen.getByRole('list', { name: 'Automações do ambiente de trabalho' });
     const order = [back, title, details, create, refresh, notice, section, executions, list];
     order.slice(1).forEach((el, i) => expect(before(order[i], el)).toBe(true));
     // o aviso, sem o título de seção antigo nem menção a "esta versão"
@@ -230,5 +230,39 @@ describe('AMBIENTE-UI-001: ações e lista', () => {
     expect(await screen.findByText('Nenhuma automação neste ambiente de trabalho.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Automações', level: 2 })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Ver execuções deste ambiente' })).toBeInTheDocument();
+  });
+});
+
+describe('AMBIENTE-UI-002: automações em cards', () => {
+  it('um card por automação, na ordem da API: nome como link, situação, versão publicada e última atualização', async () => {
+    automations = [
+      automation('11111111-1111-4111-8111-111111111111', 'Conciliação bancária'),
+      { ...automation('11111111-1111-4111-8111-111111111112', 'Fechamento mensal'), status: 'suspended', latestPublishedVersion: null },
+      { ...automation('11111111-1111-4111-8111-111111111113', 'Transferência antiga'), status: 'archived' },
+    ];
+    await open();
+    const list = screen.getByRole('list', { name: 'Automações do ambiente de trabalho' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items.map((li) => within(li).getByRole('heading', { level: 3 }).textContent)).toEqual(['Conciliação bancária', 'Fechamento mensal', 'Transferência antiga']);
+    expect(screen.queryByRole('table')).toBeNull();
+
+    const [first, second, third] = items;
+    expect(within(first).getByRole('link', { name: 'Conciliação bancária' })).toHaveAttribute('href', `/o/${ORG}/automacoes/11111111-1111-4111-8111-111111111111`);
+    expect(within(first).getByText('Ativo')).toBeInTheDocument();
+    expect(within(first).getByText(/^Versão 2 publicada em/)).toBeInTheDocument();
+    expect(within(first).getByText(/^Atualizada em/)).toBeInTheDocument();
+    // a situação é a do cadastro, anunciada como tal (nada de licença nem de "pronta para executar")
+    expect(within(first).getByText('Situação da automação:')).toHaveClass('nk-visually-hidden');
+    expect(within(first).queryByText(/licen|pronta|executar/i)).toBeNull();
+
+    expect(within(second).getByText('Suspenso')).toBeInTheDocument();
+    expect(within(second).getByText('Nenhuma versão publicada')).toBeInTheDocument();
+    expect(within(third).getByText('Arquivado')).toBeInTheDocument();
+  });
+
+  it('nenhuma leitura por card: só a lista do ambiente', async () => {
+    await open();
+    expect(api.sent('GET', /\/automations\/[^/]+$/)).toHaveLength(0);
+    expect(api.sent('GET', /\/versions/)).toHaveLength(0);
   });
 });

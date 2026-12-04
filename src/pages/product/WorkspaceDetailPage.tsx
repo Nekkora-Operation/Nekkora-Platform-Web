@@ -4,7 +4,7 @@ import { useWorkspacePermissions } from '../../area/useWorkspacePermissions';
 import { PermissionsUnverified } from '../../area/PermissionsUnverified';
 import { RemoteMachines } from '../agents/RemoteMachines';
 import { useParams } from 'react-router';
-import { Alert, Button, DescriptionList, Dialog, Heading, LoadMore, Stack, StateView, Table, type TableColumn } from 'nekkora-lib';
+import { Alert, Button, Card, DescriptionList, Dialog, Heading, LoadMore, Stack, StateView, Text } from 'nekkora-lib';
 import { useInternalArea } from '../../area/InternalShell';
 import { isApiError } from '../../api/http';
 import { getWorkspace, listAutomations } from '../../api/product';
@@ -67,35 +67,6 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
   }
 
   const w = workspace.data;
-  const columns: TableColumn<Automation>[] = [
-    {
-      key: 'nome',
-      header: 'Automação',
-      render: (a) => (
-        <RouteLink to={orgPath.automation(org, a.automationId)} state={backState}>
-          {a.name}
-        </RouteLink>
-      ),
-    },
-    { key: 'estado', header: 'Estado', render: (a) => <ResourceStatusBadge status={a.status} /> },
-    {
-      key: 'versao',
-      header: 'Última versão publicada',
-      render: (a) =>
-        a.latestPublishedVersion ? (
-          <span className="pw-prod__cell">
-            <span>versão {a.latestPublishedVersion.versionNumber}</span>
-            <span className="pw-prod__muted">
-              <DateTimeText iso={a.latestPublishedVersion.publishedAt} />
-            </span>
-          </span>
-        ) : (
-          <span className="pw-prod__muted">Nenhuma publicada</span>
-        ),
-    },
-    { key: 'atualizada', header: 'Atualizada em', render: (a) => <DateTimeText iso={a.updatedAt} /> },
-  ];
-
   return (
     <Stack gap={6}>
       <PageHeader
@@ -146,8 +117,18 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
           <StateView status="neutral" title="Nenhuma automação neste ambiente de trabalho." />
         ) : (
           <>
-            <div className="pw-prod__scroll" role="region" aria-label="Automações do ambiente de trabalho" tabIndex={0}>
-              <Table columns={columns} data={automations.items} rowKey="automationId" size="sm" caption="Automações em ordem alfabética." />
+            <Text variant="body-sm" color="secondary" id="automacoes-ordem">
+              Automações em ordem alfabética.
+            </Text>
+            {/* AMBIENTE-UI-002: grade de cards (duas colunas; uma em tela estreita), na ordem em que a API devolve */}
+            <div className="pw-prod__cards-area">
+              <ul className="pw-prod__cards" aria-label="Automações do ambiente de trabalho" aria-describedby="automacoes-ordem">
+                {automations.items.map((a) => (
+                  <li key={a.automationId}>
+                    <AutomationCard automation={a} to={orgPath.automation(org, a.automationId)} backState={backState} />
+                  </li>
+                ))}
+              </ul>
             </div>
             <LoadMore
               hasMore={automations.hasMore}
@@ -177,5 +158,41 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
         />
       </Dialog>
     </Stack>
+  );
+}
+
+/**
+ * AMBIENTE-UI-002: card de uma automação do ambiente. Só os dados que a lista já traz (nenhuma leitura por card):
+ * nome (link para a página da automação), situação do cadastro, última versão publicada e última atualização. A situação
+ * é a do cadastro da automação (Ativo, Suspenso, Arquivado), não diz nada de licença nem de prontidão para executar.
+ */
+function AutomationCard({ automation: a, to, backState }: { automation: Automation; to: string; backState: unknown }) {
+  const v = a.latestPublishedVersion;
+  return (
+    <Card as="article" variant="surface" padding="md" className="pw-prod__card" aria-labelledby={`automacao-${a.automationId}`}>
+      <div className="pw-prod__card-top">
+        <Heading level={3} id={`automacao-${a.automationId}`} className="pw-prod__card-title">
+          <RouteLink to={to} state={backState}>
+            {a.name}
+          </RouteLink>
+        </Heading>
+        <span className="pw-prod__card-status">
+          <span className="nk-visually-hidden">Situação da automação: </span>
+          <ResourceStatusBadge status={a.status} />
+        </span>
+      </div>
+      {v ? (
+        <Text variant="body-sm" className="pw-prod__card-body">
+          Versão {v.versionNumber} publicada em <DateTimeText iso={v.publishedAt} />
+        </Text>
+      ) : (
+        <Text variant="body-sm" color="secondary" className="pw-prod__card-body">
+          Nenhuma versão publicada
+        </Text>
+      )}
+      <Text variant="body-sm" color="secondary" className="pw-prod__card-foot">
+        Atualizada em <DateTimeText iso={a.updatedAt} />
+      </Text>
+    </Card>
   );
 }

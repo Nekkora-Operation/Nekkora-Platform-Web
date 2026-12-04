@@ -56,6 +56,8 @@ function renderAt(path: string) {
 const base = `/o/${DEV_ORG}`;
 const execPath = (id: string, org = DEV_ORG) => `/o/${org}/execucoes/${id}`;
 const tableRows = (name: string) => within(screen.getByRole('region', { name })).getAllByRole('row').slice(1);
+// AMBIENTE-UI-002: as automações do ambiente são uma lista de cards (um item por automação)
+const cards = (name: string) => within(screen.getByRole('list', { name })).getAllByRole('listitem');
 const count = (re: RegExp) => requests.filter((r) => re.test(r)).length;
 const pause = () => act(() => new Promise<void>((r) => setTimeout(r, 30)));
 
@@ -400,14 +402,14 @@ describe('ambientes de trabalho, automações e versões', () => {
 
     fireEvent.click(screen.getByRole('link', { name: 'Operações' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Operações' })).toBeInTheDocument();
-    await screen.findByRole('region', { name: 'Automações do ambiente de trabalho' });
+    await screen.findByRole('list', { name: 'Automações do ambiente de trabalho' });
     // AMBIENTE-UI-001: os dados do ambiente ficam no diálogo "Detalhes do ambiente"
     expect(screen.queryByText('Sem cliente')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Detalhes' }));
     expect(within(await screen.findByRole('dialog', { name: 'Detalhes do ambiente' })).getByText('Sem cliente')).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Detalhes do ambiente' }), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Detalhes do ambiente' })).toBeNull());
-    expect(tableRows('Automações do ambiente de trabalho').map((r) => within(r).getAllByRole('cell')[0].textContent)).toEqual([
+    expect(cards('Automações do ambiente de trabalho').map((r) => within(r).getByRole('heading', { level: 3 }).textContent)).toEqual([
       'Backup dos arquivos de operação',
       'Limpeza de temporários',
       'Relatório de capacidade',
@@ -458,10 +460,10 @@ describe('ambientes de trabalho, automações e versões', () => {
       })),
     );
     const { unmount } = renderAt(`${base}/workspaces/${ws('vazio')}`);
-    await screen.findByRole('region', { name: 'Automações do ambiente de trabalho' });
-    expect(tableRows('Automações do ambiente de trabalho')).toHaveLength(25);
+    await screen.findByRole('list', { name: 'Automações do ambiente de trabalho' });
+    expect(cards('Automações do ambiente de trabalho')).toHaveLength(25);
     fireEvent.click(screen.getByRole('button', { name: 'Carregar mais' }));
-    await waitFor(() => expect(tableRows('Automações do ambiente de trabalho')).toHaveLength(30));
+    await waitFor(() => expect(cards('Automações do ambiente de trabalho')).toHaveLength(30));
     unmount();
 
     renderAt(`${base}/automacoes/${many}`);
@@ -514,7 +516,7 @@ describe('ambientes de trabalho, automações e versões', () => {
     await screen.findByText('Carregando ambiente de trabalho…');
     act(() => navigate(`${base}/workspaces/${ws('logistica')}`));
     expect(await screen.findByRole('heading', { level: 1, name: 'Logística' })).toBeInTheDocument();
-    await screen.findByRole('region', { name: 'Automações do ambiente de trabalho' });
+    await screen.findByRole('list', { name: 'Automações do ambiente de trabalho' });
     await act(async () => release());
     await pause();
     expect(screen.queryByText('Conciliação bancária diária')).toBeNull();
@@ -632,7 +634,7 @@ describe('F5-R1: perda de acesso na consulta subordinada invalida a página inte
     }
     renderAt(`${base}/workspaces/${ws('financeiro')}`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Financeiro — Conciliação' })).toBeInTheDocument();
-    await screen.findByRole('region', { name: 'Automações do ambiente de trabalho' });
+    await screen.findByRole('list', { name: 'Automações do ambiente de trabalho' });
     api.product.revokeWorkspaceRole(gestora.membershipId, ws('financeiro'));
     fireEvent.click(screen.getByRole('button', { name: 'Carregar mais' }));
     expect(await screen.findByRole('heading', { name: 'Ambiente de trabalho não encontrado.' })).toBeInTheDocument();

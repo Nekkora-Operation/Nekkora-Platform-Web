@@ -139,7 +139,7 @@ test('ambiente de trabalho → automações → automação → versões → exe
 
   await page.getByRole('link', { name: 'Operações' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Operações' })).toBeVisible();
-  await expect(regionRows(page, 'Automações do ambiente de trabalho')).toHaveCount(3);
+  await expect(page.getByRole('list', { name: 'Automações do ambiente de trabalho' }).getByRole('listitem')).toHaveCount(3);
   await audit(page, 'workspace-detalhe');
 
   await page.getByRole('link', { name: 'Backup dos arquivos de operação' }).click();
