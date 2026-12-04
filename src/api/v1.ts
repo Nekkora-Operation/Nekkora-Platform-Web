@@ -37,6 +37,7 @@ export type ExecutionStatus = S['ExecutionStatus'];
 
 // Início da organização (PLATFORM-INICIO-001)
 export type ExecutionSummary = S['ExecutionSummary'];
+export type AutomationExecutionSummary = S['AutomationExecutionSummary'];
 export type ExecutionCounts = S['ExecutionCounts'];
 export type OrganizationAutomation = S['OrganizationAutomation'];
 /** Situação de uma execução na contagem do Início (uma por execução; a soma das seis é o total). */

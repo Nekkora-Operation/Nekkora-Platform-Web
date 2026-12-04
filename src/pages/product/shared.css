@@ -68,3 +68,15 @@
 @container (max-width: 44rem) {
   .pw-prod__cards { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* AUTOMACAO-UI-001: resumo de execuções e diálogo "Detalhes da automação" */
+.pw-auto-sum__last { min-width: 0; }
+.pw-auto-sum__last-title { margin: 0; font-size: var(--nk-font-size-lg); }
+.pw-auto-det__monitoring { border-top: 1px solid var(--nk-color-border); padding-top: var(--nk-space-4); }
+.pw-auto-det__title { margin: 0; font-size: var(--nk-font-size-lg); }
+.pw-auto-det__subtitle { margin: 0; font-size: var(--nk-font-size-md); }
+.pw-auto-det__id { display: flex; flex-wrap: wrap; align-items: center; gap: var(--nk-space-2) var(--nk-space-3); min-width: 0; }
+.pw-auto-det__id code { overflow-wrap: anywhere; min-width: 0; }
+.pw-auto-det__auths { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--nk-space-2); }
+.pw-auto-det__auths > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--nk-space-2) var(--nk-space-3); }
+.pw-auto-det__auth-text { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--nk-space-2); min-width: 0; overflow-wrap: anywhere; }

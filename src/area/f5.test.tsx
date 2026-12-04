@@ -435,8 +435,11 @@ describe('ambientes de trabalho, automações e versões', () => {
     sessionFor('ana@nekkora.dev');
     renderAt(`${base}/automacoes/${auto('rascunho')}`);
     expect(await screen.findByRole('heading', { level: 1, name: 'Exportação para auditoria (rascunho)' })).toBeInTheDocument();
-    expect(screen.getByText('Nenhuma versão publicada')).toBeInTheDocument();
     await screen.findByRole('region', { name: 'Versões da automação' });
+    // AUTOMACAO-UI-001: o cadastro (com a última versão publicada) fica no diálogo "Detalhes da automação"
+    fireEvent.click(screen.getByRole('button', { name: 'Detalhes' }));
+    expect(within(screen.getByRole('dialog', { name: 'Detalhes da automação' })).getByText('Nenhuma versão publicada')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar' }));
     expect(screen.getByText('Rascunho')).toBeInTheDocument();
     expect(screen.getByText('Não publicada')).toBeInTheDocument();
   });

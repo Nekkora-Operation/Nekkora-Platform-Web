@@ -6,6 +6,7 @@ import {
   previewVersionRuntimeRequirements,
   type PackageRequirementsFile,
   type PreviewLine,
+  type RequirementLine,
   type RequirementOrigin,
   type RuntimeRequirementItem,
   type RuntimeRequirementsPreview,
@@ -13,8 +14,23 @@ import {
 } from '../../api/runtimeRequirements';
 import { hasReason, isApiError } from '../../api/http';
 import { useSession } from '../../area/session';
-import { LINE_KIND } from './RuntimeRequirements';
 import { DateTimeText, LoadErrorState } from './shared';
+
+/** A situação de cada linha de um texto de dependências, nas palavras do aplicativo. */
+export const LINE_KIND: Record<RequirementLine['kind'], string> = {
+  EXACT: 'Dependência com versão exata',
+  DUPLICATE: 'Repetida com a mesma versão: usada uma vez',
+  CONFLICT: 'A mesma dependência aparece com versões ou extras diferentes: deixe uma só',
+  RANGE: 'Faixa de versões: é preciso a versão exata (nome==1.2.3)',
+  NO_VERSION: 'Sem versão: é preciso a versão exata (nome==1.2.3)',
+  MARKER: "Marcador de ambiente (texto depois de ';'): não é representado",
+  REMOTE: 'Instalação por endereço remoto ou repositório: não é representada',
+  LOCAL_PATH: 'Caminho local ou arquivo: não é representado',
+  INCLUDE: 'Inclui outro arquivo (-r ou -c): inclusões não são seguidas; traga as linhas para cá',
+  OPTION: 'Opção do pip: não é representada',
+  HASH: 'Fixa um hash (--hash): não é registrado',
+  UNKNOWN: 'Linha não reconhecida',
+};
 
 /**
  * AMBIENTE-PYTHON-002 — "Dependências Python" de uma versão (077). As do pacote vêm fixas (mudar exige outro pacote); as

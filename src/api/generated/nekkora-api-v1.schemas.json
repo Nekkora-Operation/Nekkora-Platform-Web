@@ -1,5 +1,5 @@
 {
-  "openapiSha256": "6e52b33457cfb086d72ef28c116b7bc5293cb1974258c57fcb58ddb8a73f0dbb",
+  "openapiSha256": "6dbd23536e270b73e08255d1fed3cf98da1c4ba6cd11befbee75148df8591892",
   "schemas": {
     "Error": {
       "type": "object",
@@ -2991,6 +2991,177 @@
             },
             "remote": {
               "$ref": "#/components/schemas/ExecutionCounts"
+            }
+          }
+        }
+      }
+    },
+    "AutomationExecutionSummary": {
+      "type": "object",
+      "required": [
+        "automationId",
+        "from",
+        "to",
+        "period",
+        "inProgressNow",
+        "lastExecution"
+      ],
+      "properties": {
+        "automationId": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "from": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "to": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "period": {
+          "type": "object",
+          "required": [
+            "total",
+            "succeeded",
+            "noErrorSignaled",
+            "failed",
+            "unconfirmed",
+            "cancelled",
+            "notStarted",
+            "inProgress"
+          ],
+          "properties": {
+            "total": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "succeeded": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "noErrorSignaled": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "failed": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "unconfirmed": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "cancelled": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "notStarted": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "inProgress": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        },
+        "inProgressNow": {
+          "type": "object",
+          "required": [
+            "total",
+            "running",
+            "waiting"
+          ],
+          "properties": {
+            "total": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "running": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            },
+            "waiting": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 0
+            }
+          }
+        },
+        "lastExecution": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "kind",
+            "id",
+            "outcome",
+            "attention",
+            "requestedAt",
+            "automationVersionId",
+            "versionNumber"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "platform",
+                "local_agent",
+                "local_request",
+                "remote"
+              ]
+            },
+            "id": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "succeeded",
+                "failed",
+                "in_progress",
+                "cancelled",
+                "not_started",
+                "unconfirmed",
+                "no_error_signaled"
+              ]
+            },
+            "attention": {
+              "type": "boolean"
+            },
+            "requestedAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "automationVersionId": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid"
+            },
+            "versionNumber": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
             }
           }
         }
@@ -18249,6 +18420,54 @@
           "contentType": "application/json",
           "schema": {
             "$ref": "#/components/schemas/Automation"
+          }
+        },
+        "400": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "401": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "403": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "404": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "429": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "500": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/Error"
+          }
+        }
+      }
+    },
+    "getAutomationExecutionSummary": {
+      "method": "GET",
+      "path": "/api/v1/o/{org}/automations/{automationId}/execution-summary",
+      "responses": {
+        "200": {
+          "contentType": "application/json",
+          "schema": {
+            "$ref": "#/components/schemas/AutomationExecutionSummary"
           }
         },
         "400": {

@@ -240,7 +240,7 @@ describe('Versão: execução remota (T02)', () => {
       expect(within(missing).getByText(MISSING[m])).toBeInTheDocument();
     }
     // a ação correspondente, para quem tem a permissão dela
-    expect(within(missing).getByRole('link', { name: 'Declarar as dependências na automação' })).toHaveAttribute('href', `/o/${ORG}/automacoes/${AUT}`);
+    expect(within(missing).getByRole('link', { name: 'Declarar as dependências desta versão' })).toHaveAttribute('href', '#dependencias-titulo');
     expect(within(missing).getByText(/Autorize a execução local desta versão para a máquina Worker fiscal/)).toBeInTheDocument();
     expect(within(missing).getByText(/voltam a ser recebidos no próprio computador/)).toBeInTheDocument();
     expect(within(rows[2]).queryByRole('button', { name: /Solicitar execução/ })).toBeNull();

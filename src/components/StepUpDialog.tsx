@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Alert, Button, CodeInput, ConfirmDialog, Input, Stack, Text } from 'nekkora-lib';
+import { Alert, Button, CodeInput, ConfirmDialog, Input, Stack, Text, type FocusTarget } from 'nekkora-lib';
 import { ApiError, hasReason, isApiError } from '../api/http';
 import { NO_TAB_LOCK_TEXT, operations, opKey, type OpView } from '../api/pendingOps';
 import { stepUpMethods } from '../api/stepUpMethod';
@@ -86,6 +86,8 @@ export interface StepUpDialogProps<T> {
   guard?: { operation: string; target?: string };
   /** Largura do diálogo (padrão md); lg para conteúdo com tabela. */
   size?: 'md' | 'lg';
+  /** Para onde o foco volta ao fechar, quando o botão que abriu não existe mais (ex.: aberto de dentro de outro diálogo). */
+  returnFocus?: FocusTarget;
   /**
    * A1: consulta do ESTADO ATUAL quando o resultado ficou incerto (agora ou numa tentativa anterior registrada). Só leitura;
    * nunca reenvia. `true` = o ato está em vigor na Platform; `false` = a leitura não mostra o ato. Só para atos idempotentes
@@ -142,6 +144,7 @@ export function StepUpDialog<T>(props: StepUpDialogProps<T>) {
     verify,
     onVerified,
     size = 'md',
+    returnFocus,
   } = props;
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -359,6 +362,7 @@ export function StepUpDialog<T>(props: StepUpDialogProps<T>) {
         onClose();
       }}
       size={size}
+      returnFocus={returnFocus}
     >
       <Stack gap={3}>
         {children}
