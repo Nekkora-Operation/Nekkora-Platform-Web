@@ -83,6 +83,7 @@ export function PageHeader({
   onRefresh,
   refreshing,
   actions,
+  notice,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
@@ -91,6 +92,8 @@ export function PageHeader({
   refreshing?: boolean;
   /** Ações da página (ex.: criar), ao lado de "Atualizar". */
   actions?: ReactNode;
+  /** Orientação separada do fluxo da página: entre o "Voltar" e o título (AMBIENTE-UI-001). */
+  notice?: ReactNode;
 }) {
   return (
     <header className="pw-prod__header">
@@ -99,6 +102,7 @@ export function PageHeader({
           {back.label}
         </Link>
       )}
+      {notice}
       <div className="pw-prod__header-row">
         <div className="pw-prod__header-text">
           <Heading level={1} className="pw-prod__title">
