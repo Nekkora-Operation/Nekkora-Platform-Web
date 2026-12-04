@@ -90,7 +90,7 @@ const el = (page: Page) => ({
   refresh: page.getByRole('button', { name: 'Atualizar', exact: true }),
   section: page.getByRole('heading', { level: 2, name: 'Automações' }),
   executions: page.getByRole('link', { name: 'Ver execuções deste ambiente' }),
-  list: page.getByRole('region', { name: 'Automações do ambiente de trabalho' }),
+  list: page.getByRole('list', { name: 'Automações do ambiente de trabalho' }),
   dialog: page.getByRole('dialog', { name: 'Detalhes do ambiente' }),
 });
 
@@ -107,7 +107,7 @@ async function layoutOk(page: Page) {
 async function openFinanceiro(page: Page) {
   await goInApp(page, org(`/workspaces/${ws('financeiro')}`));
   await expect(page.getByRole('heading', { level: 1, name: 'Financeiro — Conciliação' })).toBeVisible();
-  await expect(el(page).list.locator('tbody tr')).toHaveCount(3);
+  await expect(el(page).list.getByRole('listitem')).toHaveCount(3);
 }
 
 test('ORG_ADMIN em desktop: ordem, sem leituras das autorizações, diálogo pelo teclado, execuções, Atualizar e Criar automação; axe', async ({ page }) => {
@@ -164,7 +164,7 @@ test('ORG_ADMIN em desktop: ordem, sem leituras das autorizações, diálogo pel
   await expect(page).toHaveURL(new RegExp(`/execucoes\\?aba=historico&workspace=${ws('financeiro')}(&|$)`));
   await expect(page.getByRole('tab', { name: 'Histórico' })).toHaveAttribute('aria-selected', 'true');
   await page.goBack();
-  await expect(el(page).list.locator('tbody tr')).toHaveCount(3);
+  await expect(el(page).list.getByRole('listitem')).toHaveCount(3);
 
   // Criar automação abre a página de criação
   await el(page).create.click();

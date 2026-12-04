@@ -49,3 +49,19 @@
   outline: 2px solid var(--nk-color-accent);
   outline-offset: 2px;
 }
+
+/* AMBIENTE-UI-002: automações do ambiente em cards. Duas colunas; uma quando a área de conteúdo é estreita (celular,
+   zoom de 200%). O último card de uma quantidade ímpar fica com a largura de uma coluna (a grade não o estica). */
+.pw-prod__cards-area { container-type: inline-size; }
+.pw-prod__cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--nk-space-3); }
+.pw-prod__cards > li { display: flex; min-width: 0; }
+.pw-prod__card { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--nk-space-2); }
+.pw-prod__card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--nk-space-3); }
+.pw-prod__card-title { margin: 0; min-width: 0; font-size: var(--nk-font-size-lg); line-height: var(--nk-line-height-tight); overflow-wrap: anywhere; }
+/* o nome é o destaque do card: o link herda o tamanho do título (o Link da lib usa um tamanho menor) */
+.pw-prod__card-title .nk-link { font-size: inherit; font-weight: var(--nk-font-weight-semibold); }
+.pw-prod__card-status { flex-shrink: 0; }
+.pw-prod__card-foot { margin-top: auto; }
+@container (max-width: 44rem) {
+  .pw-prod__cards { grid-template-columns: minmax(0, 1fr); }
+}
