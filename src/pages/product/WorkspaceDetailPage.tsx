@@ -102,17 +102,6 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
         title={w.name}
         subtitle="Ambiente de trabalho"
         back={backLink}
-        notice={
-          <Alert tone="info" title="Ative suas automações para liberar a execução e o monitoramento.">
-            Quem administra a organização pode escolher as automações e as máquinas autorizadas em Administração › Licenças e automações.
-            {canOpenLicenses && (
-              <>
-                {' '}
-                <RouteLink to={orgPath.licenses(org)}>Abrir Licenças e automações</RouteLink>
-              </>
-            )}
-          </Alert>
-        }
         onRefresh={onRefresh}
         refreshing={workspace.refreshing}
         actions={
@@ -128,6 +117,16 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
           </>
         }
       />
+      {/* AMBIENTE-UI-001 (ajuste): o aviso de ativação vem depois do cabeçalho e dos botões */}
+      <Alert tone="info" title="Ative suas automações para liberar a execução e o monitoramento.">
+        Quem administra a organização pode escolher as automações e as máquinas autorizadas em Administração › Licenças e automações.
+        {canOpenLicenses && (
+          <>
+            {' '}
+            <RouteLink to={orgPath.licenses(org)}>Abrir Licenças e automações</RouteLink>
+          </>
+        )}
+      </Alert>
       {perms.status === 'unknown' && <PermissionsUnverified actions="Criar automação e as máquinas habilitadas" onRetry={perms.retry} />}
 
       <section className="pw-prod__section" aria-labelledby="automacoes-titulo">

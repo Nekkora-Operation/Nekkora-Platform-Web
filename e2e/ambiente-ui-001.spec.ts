@@ -9,7 +9,7 @@ import { signIn } from './support/app';
 
 /**
  * AMBIENTE-UI-001 no navegador, contra a API SIMULADA (mock/): página do ambiente de trabalho simplificada.
- * Ordem (aviso de ativação, cabeçalho com Detalhes/Criar automação/Atualizar, "Automações" com "Ver execuções deste
+ * Ordem (cabeçalho com Detalhes/Criar automação/Atualizar, aviso de ativação, "Automações" com "Ver execuções deste
  * ambiente", lista), diálogo "Detalhes do ambiente" pelo teclado, atalho de Licenças conforme a permissão, nenhuma leitura
  * das autorizações, e a disposição em desktop, celular e zoom de 200% (sem rolagem horizontal nem sobreposição), com axe.
  * Capturas: na pasta do teste e, se AMBIENTE_UI_CAPTURAS estiver definido, também nela.
@@ -119,7 +119,10 @@ test('ORG_ADMIN em desktop: ordem, sem leituras das autorizações, diálogo pel
 
   // ordem aprovada (de cima para baixo) e título com o botão das execuções na mesma linha
   const ys = [];
-  for (const l of [e.back, e.notice, e.title, e.section, e.list]) ys.push((await box(l)).y);
+  for (const l of [e.back, e.title, e.notice, e.section, e.list]) ys.push((await box(l)).y);
+  // o aviso vem abaixo dos botões do cabeçalho
+  const btn = await box(e.refresh);
+  expect((await box(e.notice)).y).toBeGreaterThan(btn.y + btn.height);
   expect([...ys].sort((a, b) => a - b)).toEqual(ys);
   const [s, x] = [await box(e.section), await box(e.executions)];
   expect(Math.abs(s.y + s.height / 2 - (x.y + x.height / 2))).toBeLessThan(12);
