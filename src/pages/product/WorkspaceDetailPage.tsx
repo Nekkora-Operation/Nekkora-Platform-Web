@@ -169,7 +169,8 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
 function AutomationCard({ automation: a, to, backState }: { automation: Automation; to: string; backState: unknown }) {
   const v = a.latestPublishedVersion;
   return (
-    <Card as="article" variant="surface" padding="md" className="pw-prod__card" aria-labelledby={`automacao-${a.automationId}`}>
+    // o card inteiro é clicável: o link do nome cobre o card (um só destino, um só ponto de foco no teclado)
+    <Card as="article" variant="surface" padding="md" interactive className="pw-prod__card" aria-labelledby={`automacao-${a.automationId}`}>
       <div className="pw-prod__card-top">
         <Heading level={3} id={`automacao-${a.automationId}`} className="pw-prod__card-title">
           <RouteLink to={to} state={backState}>

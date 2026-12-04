@@ -55,7 +55,10 @@
 .pw-prod__cards-area { container-type: inline-size; }
 .pw-prod__cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--nk-space-3); }
 .pw-prod__cards > li { display: flex; min-width: 0; }
-.pw-prod__card { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--nk-space-2); }
+.pw-prod__card { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--nk-space-2); }
+/* card clicável inteiro: a área do link do nome se estende sobre o card; o foco do teclado aparece no card todo */
+.pw-prod__card-title .nk-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.pw-prod__card:has(.pw-prod__card-title .nk-link:focus-visible) { box-shadow: var(--nk-focus-ring); border-color: var(--nk-color-accent-border-soft); }
 .pw-prod__card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--nk-space-3); }
 .pw-prod__card-title { margin: 0; min-width: 0; font-size: var(--nk-font-size-lg); line-height: var(--nk-line-height-tight); overflow-wrap: anywhere; }
 /* o nome é o destaque do card: o link herda o tamanho do título (o Link da lib usa um tamanho menor) */
