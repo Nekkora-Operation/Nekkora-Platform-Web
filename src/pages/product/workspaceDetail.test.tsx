@@ -10,7 +10,7 @@ import { RouteApi } from '../../test/routeApi';
 
 /**
  * AMBIENTE-UI-001 — página do ambiente de trabalho simplificada:
- * - ordem: aviso de ativação, cabeçalho (Detalhes, Criar automação, Atualizar), "Automações" com "Ver execuções deste
+ * - ordem: cabeçalho (Detalhes, Criar automação, Atualizar), aviso de ativação, "Automações" com "Ver execuções deste
  *   ambiente" e a lista;
  * - as autorizações de execução local saem desta página, e com elas as leituras que só esse bloco fazia
  *   (autorizações, máquinas e Agents);
@@ -96,7 +96,7 @@ async function open() {
 const before = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
 
 describe('AMBIENTE-UI-001: disposição da página do ambiente de trabalho', () => {
-  it('ordem aprovada: voltar, aviso de ativação, cabeçalho com Detalhes/Criar automação/Atualizar, Automações com as execuções, lista', async () => {
+  it('ordem aprovada: voltar, cabeçalho com Detalhes/Criar automação/Atualizar, aviso de ativação, Automações com as execuções, lista', async () => {
     await open();
     const back = screen.getByRole('link', { name: 'Voltar para ambientes de trabalho' });
     const notice = screen.getByText('Ative suas automações para liberar a execução e o monitoramento.');
@@ -107,7 +107,7 @@ describe('AMBIENTE-UI-001: disposição da página do ambiente de trabalho', () 
     const section = screen.getByRole('heading', { name: 'Automações', level: 2 });
     const executions = screen.getByRole('link', { name: 'Ver execuções deste ambiente' });
     const list = screen.getByRole('region', { name: 'Automações do ambiente de trabalho' });
-    const order = [back, notice, title, details, create, refresh, section, executions, list];
+    const order = [back, title, details, create, refresh, notice, section, executions, list];
     order.slice(1).forEach((el, i) => expect(before(order[i], el)).toBe(true));
     // o aviso, sem o título de seção antigo nem menção a "esta versão"
     expect(screen.getByText(/Quem administra a organização pode escolher as automações e as máquinas autorizadas em Administração › Licenças e automações\./)).toBeInTheDocument();
