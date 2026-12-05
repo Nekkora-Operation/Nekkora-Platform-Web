@@ -9,7 +9,10 @@ import { DateTimeText } from './shared';
 
 export const mib = (n: number) => `${(n / 1024 / 1024).toFixed(n < 1024 * 1024 ? 2 : 1)} MiB`;
 
-/** Mesmas regras do "Comando do rascunho": python3.N; até 20 argumentos de até 200 caracteres. */
+/** Ambiente de execução quando o campo fica em branco (o padrão da API). */
+export const DEFAULT_RUNTIME = 'python3.12';
+
+/** Regras do comando (ambiente de execução e argumentos): python3.N; até 20 argumentos de até 200 caracteres. */
 export function checkCommand(runtime: string, args: string): { ok: true; runtime?: string; arguments: string[] } | { ok: false; text: string } {
   const list = args
     .split('\n')
@@ -55,14 +58,29 @@ export function draftRefusal(e: unknown, kept: 'previous' | 'empty' | 'nothing')
   return `O envio não foi aceito. ${stays}`;
 }
 
-/** "SHA-256 1a2b3c4d…, 10 arquivos, recebido em …": o bastante para reconhecer qual pacote ficou. */
-export function PackageBrief({ artifact }: { artifact: LifecycleArtifact | null | undefined }) {
+/**
+ * "SHA-256 1a2b3c4d…, 10 arquivos, recebido em …": o bastante para reconhecer qual pacote ficou. `technical={false}`
+ * (página da versão, VERSAO-UI-001): sem o SHA-256, só a quantidade de arquivos e a data de recebimento.
+ */
+export function PackageBrief({ artifact, technical = true }: { artifact: LifecycleArtifact | null | undefined; technical?: boolean }) {
   if (!artifact?.sha256) return <>nenhum pacote</>;
   const files = artifact.filesCount;
+  const count = files !== undefined && files !== null ? `${files} ${files === 1 ? 'arquivo' : 'arquivos'}` : null;
+  if (!technical)
+    return (
+      <>
+        o pacote{count && ` com ${count}`}
+        {artifact.receivedAt && (
+          <>
+            , recebido em <DateTimeText iso={artifact.receivedAt} />
+          </>
+        )}
+      </>
+    );
   return (
     <>
       o pacote com SHA-256 <code className="pw-hash">{artifact.sha256.slice(0, 12)}…</code>
-      {files !== undefined && files !== null && `, ${files} ${files === 1 ? 'arquivo' : 'arquivos'}`}
+      {count && `, ${count}`}
       {artifact.receivedAt && (
         <>
           , recebido em <DateTimeText iso={artifact.receivedAt} />

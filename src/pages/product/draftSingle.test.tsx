@@ -373,7 +373,8 @@ describe('um único rascunho por automação (T09)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enviar pacote' }));
     expect(await screen.findByText(/O pacote foi recusado pela conferência da Platform: o arquivo não é um ZIP válido\. O pacote anterior continua valendo no rascunho/)).toBeInTheDocument();
     expect(rows.find((r) => r.id === V2)!.sha).toBe(OLD_SHA);
-    expect(screen.getAllByText(OLD_SHA).length).toBeGreaterThan(0);
+    // VERSAO-UI-001: o SHA-256 não é mostrado na página da versão (a expectativa do envio continua usando-o)
+    expect(screen.queryByText(OLD_SHA)).toBeNull();
   });
 
   it('duas abas: a outra trocou o pacote; 409 draft_changed mostra qual pacote ficou, nada sobrescrito; reenviar usa a expectativa nova', async () => {
@@ -389,7 +390,8 @@ describe('um único rascunho por automação (T09)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enviar pacote' }));
     const alert = await screen.findByText('O rascunho mudou desde que você abriu esta página. Nada foi sobrescrito.');
     const box = alert.closest('[role="alert"], [role="status"], .nk-alert') as HTMLElement;
-    expect(within(box).getByText('ffffffffffff…')).toBeInTheDocument();
+    // qual pacote ficou, sem o SHA-256 (VERSAO-UI-001): quantidade de arquivos e recebimento
+    expect(box).not.toHaveTextContent('ffffffffffff');
     expect(box).toHaveTextContent('7 arquivos');
     expect(rows.find((r) => r.id === V2)!.sha).toBe(otherSha);
     expect(xhr.puts[0].query.get('expectedSha256')).toBe(OLD_SHA);
@@ -415,7 +417,7 @@ describe('um único rascunho por automação (T09)', () => {
     expect(await screen.findByText('O envio foi interrompido ou ficou sem resposta.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Enviar pacote' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Conferir a versão' }));
-    expect(await screen.findByText('Conferido: a Platform tem o pacote com o mesmo SHA-256 do arquivo escolhido.')).toBeInTheDocument();
+    expect(await screen.findByText('Conferido: a Platform tem o pacote deste arquivo (os mesmos bytes).')).toBeInTheDocument();
     expect(xhr.puts).toHaveLength(1);
 
     // segundo: a resposta se perde e os bytes NÃO chegaram
@@ -424,7 +426,7 @@ describe('um único rascunho por automação (T09)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enviar pacote' }));
     expect(await screen.findByText('O envio foi interrompido ou ficou sem resposta.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Conferir a versão' }));
-    expect(await screen.findByText(/Conferido: o pacote deste arquivo não chegou; o rascunho continua com o pacote mostrado acima/)).toBeInTheDocument();
+    expect(await screen.findByText(/Conferido: o pacote deste arquivo não chegou; o rascunho continua com o pacote anterior/)).toBeInTheDocument();
     expect(xhr.puts).toHaveLength(2); // nada reenviado sozinho
     xhr.handler = answer(serverPut());
     await waitFor(() => expect(screen.getByRole('button', { name: 'Enviar pacote' })).toBeEnabled());

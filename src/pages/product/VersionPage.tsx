@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { Link as RouterLink, useLocation, useParams } from 'react-router';
-import { Alert, Badge, Button, Card, DescriptionList, Heading, Input, Link, Stack, StateView, Text, Textarea } from 'nekkora-lib';
+import { Alert, Badge, Button, Card, Heading, Input, Link, Stack, StateView, Text, Textarea } from 'nekkora-lib';
 import { hasReason, isApiError } from '../../api/http';
 import {
   ARTIFACT_MAX_BYTES,
@@ -24,13 +24,15 @@ import { orgStepUp } from '../access/shared';
 import { LocalRunAuthorizations } from '../agents/LocalRunAuthorizations';
 import { RemoteExecutions } from '../agents/RemoteExecutions';
 import { RemoteUnavailableNotice, useRemoteExecutionAvailable } from '../../components/RemoteUnavailable';
-import { DateTimeText, LoadErrorState, NotFoundState, PageHeader, isMissing } from './shared';
+import { LoadErrorState, NotFoundState, PageHeader, isMissing } from './shared';
 import { compareTechnical, PublishSummary, type Reviewed } from './PublishSummary';
 import { DownloadPackage } from './DownloadPackage';
 import { VersionDependencies } from './VersionDependencies';
+import { VersionDetailsDialog } from './VersionDetailsDialog';
 import { uploadOutcome } from './uploadOutcome';
-import { checkCommand, draftRefusal, mib, PackageBrief } from './draftPackage';
+import { checkCommand, DEFAULT_RUNTIME, draftRefusal, mib, PackageBrief } from './draftPackage';
 import './shared.css';
+import './version.css';
 import '../../identity/identity.css';
 
 type Upload =
@@ -40,18 +42,34 @@ type Upload =
   | { phase: 'refused'; text: string }
   | { phase: 'uncertain' }
   /** `unknown`: sem SHA-256 local (Web Crypto indisponível) não há como comparar; mostra o que a Platform tem. */
-  | { phase: 'reconciled'; arrived: 'yes' | 'no' | 'unknown'; serverSha256?: string | null }
+  | { phase: 'reconciled'; arrived: 'yes' | 'no' | 'unknown'; hasPackage: boolean }
   /** T09: o rascunho mudou desde a leitura (outra aba ou pessoa enviou, ou foi publicado): nada sobrescrito. */
   | { phase: 'changed'; fresh: LifecycleVersion | null };
 
-/** Linha "valor técnico" (hash, impressão): monoespaçado, quebrável, copiável por seleção. */
-function Hash({ value }: { value: string | null | undefined }) {
-  return value ? <code className="pw-break pw-hash">{value}</code> : <span className="pw-prod__muted">—</span>;
+type Message = { tone: 'success' | 'danger' | 'warning'; text: string };
+
+/** Uma versão salva com N argumentos, em palavras ("1 argumento configurado"). */
+export const argumentsCount = (n: number) => (n === 0 ? 'Nenhum argumento configurado' : `${n} ${n === 1 ? 'argumento configurado' : 'argumentos configurados'}`);
+
+/** Recusa ou incerteza de uma alteração do rascunho (ambiente ou argumentos), sem reenviar nada sozinho. */
+function draftSaveMessage(e: unknown, what: 'runtime' | 'arguments'): Message {
+  if (isApiError(e, 'conflict')) return { tone: 'danger', text: 'A versão já foi publicada e não pode mudar. Crie uma nova versão.' };
+  if (isApiError(e, 'network', 'unexpected', 'internal_error'))
+    return {
+      tone: 'warning',
+      text: `Não foi possível confirmar se ${what === 'arguments' ? 'os argumentos foram salvos' : 'o ambiente de execução foi salvo'}. Atualize a página e confira antes de salvar de novo.`,
+    };
+  return { tone: 'danger', text: `${what === 'arguments' ? 'Os argumentos não foram aceitos' : 'O ambiente de execução não foi aceito'}. Confira o campo.` };
 }
 
 /**
- * /o/{org}/versoes/:versionId — versão da automação (detalhe do ciclo de vida). Rascunho: comando, pacote e publicação.
- * Publicada: imutável (mudança = nova versão). Publicar NÃO executa nem autoriza execução.
+ * /o/{org}/versoes/:versionId — versão da automação (detalhe do ciclo de vida). Publicada: imutável (mudança = nova
+ * versão). Publicar NÃO executa nem autoriza execução.
+ *
+ * VERSAO-UI-001 — ordem da página: cabeçalho (com "Detalhes da versão"); Python e dependências; Configurações avançadas
+ * (argumentos); e os controles de pacote, publicação, autorização e execução. O ambiente de execução e os argumentos são
+ * o mesmo PATCH do rascunho, mas cada botão envia SÓ o seu campo: a API mantém o que não veio (o outro campo nunca é
+ * apagado nem volta a um valor antigo). As dependências têm a sua própria gravação e não tocam no comando.
  */
 export function VersionPage() {
   const { org, expired } = useSession();
@@ -72,10 +90,19 @@ export function VersionPage() {
   const sending = useRef(false);
   /** Chegada da página "Nova versão" (T09): o rascunho acabou de nascer com o pacote aceito. */
   const created = (useLocation().state as { draftCreated?: boolean } | null)?.draftCreated === true;
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailsButton = useRef<HTMLButtonElement>(null);
+  // ambiente de execução e argumentos: o estado completo do formulário fica aqui, com a seção recolhida ou aberta
   const [runtime, setRuntime] = useState('');
+  const [runtimeMsg, setRuntimeMsg] = useState<Message | null>(null);
+  const [runtimeError, setRuntimeError] = useState<string | undefined>();
+  const [savingRuntime, setSavingRuntime] = useState(false);
   const [args, setArgs] = useState('');
-  const [draftMsg, setDraftMsg] = useState<{ tone: 'success' | 'danger' | 'warning'; text: string } | null>(null);
-  const [savingDraft, setSavingDraft] = useState(false);
+  const [argsMsg, setArgsMsg] = useState<Message | null>(null);
+  const [argsError, setArgsError] = useState<string | undefined>();
+  const [savingArgs, setSavingArgs] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const argsField = useRef<HTMLTextAreaElement>(null);
   const [publishing, setPublishing] = useState(false);
   /**
    * Pacote conferido, fixado ao abrir a publicação (T05): é exatamente o que vai na expectativa do POST; a API recusa (409)
@@ -87,11 +114,19 @@ export function VersionPage() {
   const [compare, setCompare] = useState('');
   const [publishMsg, setPublishMsg] = useState<{ tone: 'success' | 'warning'; text: string } | null>(null);
 
+  // cada campo acompanha só o seu valor salvo: gravar o ambiente não reescreve os argumentos na tela, e vice-versa
+  const savedArgs = (v?.arguments ?? []).join('\n');
   useEffect(() => {
-    if (!v) return;
-    setRuntime(v.runtime ?? '');
-    setArgs((v.arguments ?? []).join('\n'));
-  }, [v?.automationVersionId, v?.runtime, v?.arguments?.join('\n')]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (v) setRuntime(v.runtime ?? '');
+  }, [v?.automationVersionId, v?.runtime]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (v) setArgs(savedArgs);
+  }, [v?.automationVersionId, savedArgs]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // erro de validação dos argumentos: a seção abre e o campo recebe o foco (a mensagem fica ligada a ele)
+  useEffect(() => {
+    if (argsError && advancedOpen) argsField.current?.focus();
+  }, [argsError, advancedOpen]);
 
   // sair da página interrompe o envio no navegador (o resultado pode ser conferido ao voltar)
   useEffect(() => () => handle.current?.abort(), []);
@@ -111,6 +146,9 @@ export function VersionPage() {
   const art = data.artifact ?? null;
   const name = automation.status === 'ready' ? automation.data.name : 'Automação';
   const back = { to: orgPath.automation(org, data.automationId!), label: `Voltar para ${name}` };
+  const editCommand = draft && can('automation.manage');
+  const savedArgsList = data.arguments ?? [];
+  const argsDirty = editCommand && args !== savedArgs;
 
   const choose = async (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0] ?? null;
@@ -167,33 +205,57 @@ export function VersionPage() {
       version.refresh();
       const serverSha256 = fresh.artifact?.sha256 ?? null;
       const arrived = !localHash ? 'unknown' : serverSha256 === localHash ? 'yes' : 'no';
-      setUpload({ phase: 'reconciled', arrived, serverSha256 });
+      setUpload({ phase: 'reconciled', arrived, hasPackage: !!serverSha256 });
     } catch (e) {
       if (isApiError(e, 'unauthenticated')) return expired();
       setUpload({ phase: 'uncertain' });
     }
   };
 
-  const saveDraft = async () => {
-    const command = checkCommand(runtime, args);
-    if (!command.ok) return setDraftMsg({ tone: 'danger', text: command.text });
-    setSavingDraft(true);
-    setDraftMsg(null);
+  /** Salva SÓ o ambiente de execução (em branco: o padrão python3.12); os argumentos salvos ficam como estão. */
+  const saveRuntime = async () => {
+    if (savingRuntime) return;
+    const command = checkCommand(runtime.trim() || DEFAULT_RUNTIME, '');
+    if (!command.ok) {
+      setRuntimeMsg(null);
+      return setRuntimeError(command.text);
+    }
+    setRuntimeError(undefined);
+    setRuntimeMsg(null);
+    setSavingRuntime(true);
     try {
-      await updateAutomationVersionDraft(org, versionId, { ...(command.runtime ? { runtime: command.runtime } : {}), arguments: command.arguments });
-      setDraftMsg({ tone: 'success', text: 'Rascunho atualizado.' });
+      await updateAutomationVersionDraft(org, versionId, { runtime: command.runtime });
+      setRuntimeMsg({ tone: 'success', text: 'Ambiente de execução salvo. Os argumentos não mudaram.' });
       version.refresh();
     } catch (e) {
       if (isApiError(e, 'unauthenticated')) return expired();
-      setDraftMsg(
-        isApiError(e, 'conflict')
-          ? { tone: 'danger', text: 'A versão já foi publicada e não pode mudar. Crie uma nova versão.' }
-          : isApiError(e, 'network', 'unexpected', 'internal_error')
-            ? { tone: 'warning', text: 'Não foi possível confirmar se o rascunho foi salvo. Atualize a página e confira.' }
-            : { tone: 'danger', text: 'O rascunho não foi aceito. Confira os campos.' },
-      );
+      setRuntimeMsg(draftSaveMessage(e, 'runtime'));
     } finally {
-      setSavingDraft(false);
+      setSavingRuntime(false);
+    }
+  };
+
+  /** Salva SÓ os argumentos (na ordem, um por linha); o ambiente de execução salvo fica como está. */
+  const saveArgs = async () => {
+    if (savingArgs) return;
+    const command = checkCommand('', args);
+    if (!command.ok) {
+      setArgsMsg(null);
+      setAdvancedOpen(true);
+      return setArgsError(command.text);
+    }
+    setArgsError(undefined);
+    setArgsMsg(null);
+    setSavingArgs(true);
+    try {
+      await updateAutomationVersionDraft(org, versionId, { arguments: command.arguments });
+      setArgsMsg({ tone: 'success', text: 'Argumentos salvos. O ambiente de execução não mudou.' });
+      version.refresh();
+    } catch (e) {
+      if (isApiError(e, 'unauthenticated')) return expired();
+      setArgsMsg(draftSaveMessage(e, 'arguments'));
+    } finally {
+      setSavingArgs(false);
     }
   };
 
@@ -219,35 +281,26 @@ export function VersionPage() {
     setPublishing(true);
   };
 
+  const uploadsHere = draft && can('automation.manage');
+  const downloadsHere = !draft && !!art?.sha256 && can('automation.manage');
+
   return (
     <Stack gap={6}>
-      <PageHeader title={`${name} — versão ${data.versionNumber ?? ''}`} subtitle="Versão da automação" back={back} onRefresh={version.refresh} refreshing={version.refreshing} />
+      <PageHeader
+        title={`${name} — versão ${data.versionNumber ?? ''}`}
+        subtitle="Versão da automação"
+        back={back}
+        onRefresh={version.refresh}
+        refreshing={version.refreshing}
+        actions={
+          <Button ref={detailsButton} variant="secondary" size="sm" leftIcon="info" onClick={() => setDetailsOpen(true)}>
+            Detalhes
+          </Button>
+        }
+      />
       {perms.status === 'unknown' && (
         <PermissionsUnverified actions={draft ? 'Enviar o pacote, Publicar versão e a execução local' : 'As ações de execução local e de execução remota'} onRetry={perms.retry} />
       )}
-
-      <Card variant="surface" padding="lg">
-        <DescriptionList
-          items={[
-            {
-              key: 'estado',
-              term: 'Estado',
-              description: draft ? (
-                <Badge tone="neutral">Rascunho</Badge>
-              ) : (
-                <Badge tone="success" dot>
-                  Publicada (imutável)
-                </Badge>
-              ),
-            },
-            { key: 'publicada', term: 'Publicada em', description: <DateTimeText iso={data.publishedAt} empty="Não publicada" /> },
-            { key: 'runtime', term: 'Ambiente de execução', description: data.runtime ?? '—' },
-            { key: 'entrada', term: 'Arquivo de entrada', description: data.entrypoint ?? '—' },
-            { key: 'args', term: 'Argumentos', description: data.arguments?.length ? data.arguments.join(' ') : 'Nenhum', wide: true },
-            { key: 'criada', term: 'Criada em', description: <DateTimeText iso={data.createdAt} /> },
-          ]}
-        />
-      </Card>
 
       {created && draft && upload.phase === 'idle' && (
         <Alert tone="success" title="Rascunho criado com o pacote conferido pela Platform.">
@@ -267,200 +320,228 @@ export function VersionPage() {
         </Alert>
       )}
 
-      <section className="pw-prod__section" aria-labelledby="pacote-titulo">
-        <Heading level={2} id="pacote-titulo" className="pw-prod__section-title">
-          Pacote
+      {/* 2. Python e dependências */}
+      <section className="pw-prod__section" aria-labelledby="python-titulo">
+        <Heading level={2} id="python-titulo" className="pw-prod__section-title">
+          Python e dependências
         </Heading>
-        {upload.phase === 'changed' && (
-          <Alert tone="warning" title="O rascunho mudou desde que você abriu esta página. Nada foi sobrescrito.">
-            {!upload.fresh ? (
-              'Outra aba ou pessoa alterou este rascunho e o seu envio não foi aplicado. Atualize a página para ver o pacote atual antes de decidir.'
-            ) : upload.fresh.status !== 'DRAFT' ? (
-              'A versão foi publicada em outra aba ou por outra pessoa, e o seu envio não foi aplicado. Para mudar o pacote, crie uma nova versão na automação.'
-            ) : (
-              <>
-                Outra aba ou pessoa enviou um pacote a este rascunho; o seu envio não foi aplicado. Ficou na Platform{' '}
-                <PackageBrief artifact={upload.fresh.artifact} />. Confira abaixo e, se ainda quiser trocar pelo seu arquivo, envie
-                de novo: o próximo envio considera o pacote que ficou.
-              </>
-            )}
-          </Alert>
-        )}
-        {art ? (
-          <Card variant="outlined" padding="lg">
-            <Stack gap={3}>
-              <DescriptionList
-                items={[
-                  { key: 'sha', term: 'SHA-256 dos bytes do ZIP', description: <Hash value={art.sha256} />, wide: true },
-                  { key: 'fp', term: `Impressão do pacote (${art.fingerprintRule ?? 'regra não informada'})`, description: <Hash value={art.fingerprint} />, wide: true },
-                  { key: 'tam', term: 'Tamanho', description: art.sizeBytes !== undefined ? mib(art.sizeBytes) : '—' },
-                  { key: 'arqs', term: 'Arquivos', description: art.filesCount ?? '—' },
-                  { key: 'man', term: 'Manifesto', description: art.manifestVersion ?? '—' },
-                  { key: 'tipo', term: 'Tipo do pacote', description: art.packageKind === 'EXTERNAL_PYTHON' ? 'Python externo (sem framework Nekkora)' : 'Formato Studio' },
-                  ...(art.packageKind === 'EXTERNAL_PYTHON'
-                    ? [
-                        { key: 'pkg', term: 'Projeto (declarado)', description: `${art.packageName ?? '—'} ${art.packageVersion ?? ''}` },
-                        { key: 'py', term: 'Python exigido', description: art.pythonRequirement ?? '—' },
-                        { key: 'deps', term: 'Dependências (versão exata)', description: art.dependencies?.length ? art.dependencies.join(', ') : 'nenhuma', wide: true },
-                      ]
-                    : [
-                        { key: 'fw', term: 'Framework', description: art.framework ?? '—' },
-                        { key: 'modo', term: 'Modo de execução', description: art.executionMode ?? '—' },
-                      ]),
-                  {
-                    key: 'gerador',
-                    term: 'Gerador (declarado)',
-                    description: art.declaredGenerator ? `${art.declaredGenerator} — declarado no manifesto, não verificado` : 'Não declarado',
-                  },
-                  { key: 'recebido', term: 'Recebido em', description: <DateTimeText iso={art.receivedAt} /> },
-                ]}
-              />
-              <Text variant="body-sm" color="secondary">
-                O SHA-256 mede os bytes do arquivo ZIP. A impressão do pacote mede o conteúdo pela regra do Agent e é a que a
-                autorização de execução local usa. São medidas diferentes: um ZIP refeito com o mesmo conteúdo pode ter
-                outro SHA-256 e a mesma impressão. A origem do gerador é só declarada, não uma assinatura.
-              </Text>
-              {!draft && art.sha256 && can('automation.manage') && (
-                <DownloadPackage
-                  org={org}
-                  versionId={versionId}
-                  sha256={art.sha256}
-                  fileName={`${art.packageName ?? 'pacote'}-${art.packageVersion ?? art.sha256.slice(0, 12)}.zip`.replace(/[^A-Za-z0-9._-]/g, '_')}
-                />
-              )}
-            </Stack>
-          </Card>
-        ) : (
-          <StateView status="neutral" title="Esta versão ainda não tem pacote." />
-        )}
-
-        {draft && can('automation.manage') && (
-          <Card variant="outlined" padding="lg">
-            <Stack gap={3}>
-              <Text as="h3" variant="h4">
-                {art ? 'Substituir o pacote' : 'Enviar o pacote'}
-              </Text>
-              <Text variant="body-sm" color="secondary">
-                O Studio gera uma pasta com o pacote. Compacte o CONTEÚDO dela num arquivo .zip (o manifest.json na raiz) e
-                envie aqui. A Platform confere o manifesto e o hash de cada arquivo; o navegador não abre nem executa o
-                pacote. O Studio não publica automaticamente.
-                {art && ' O pacote atual continua valendo até a Platform aceitar o novo; um arquivo recusado não muda nada.'}
-              </Text>
-              {/* campo de arquivo composto com as classes do Field da lib (o Field não é exportado e o Input da lib
-                  controla `value`, o que o navegador proíbe em type=file) — encaminhado à equipe da lib */}
-              <div className="nk-field">
-                <label className="nk-field__label" htmlFor="pw-pacote">
-                  Arquivo .zip do pacote
-                </label>
-                <input
-                  id="pw-pacote"
-                  className="pw-file"
-                  type="file"
-                  accept=".zip,application/zip"
-                  onChange={(e) => void choose(e)}
-                  // com resultado desconhecido, escolher outro arquivo reabriria o envio sem a conferência
-                  disabled={upload.phase === 'sending' || upload.phase === 'uncertain'}
-                  aria-invalid={fileProblem ? true : undefined}
-                  aria-describedby="pw-pacote-message"
-                />
-                <p id="pw-pacote-message" className={fileProblem ? 'nk-field__message nk-field__message--error' : 'nk-field__message'}>
-                  {fileProblem ?? 'Até 50 MiB.'}
-                </p>
-              </div>
-              {file && (
-                <Text variant="body-sm">
-                  {file.name} · {mib(file.size)}
-                  {localHash && (
-                    <>
-                      {' · '}SHA-256 calculado no navegador (auxiliar): <Hash value={localHash} />
-                    </>
-                  )}
-                </Text>
-              )}
-              {upload.phase === 'sending' && (
-                <div className="pw-upload">
-                  <label htmlFor="pw-upload-progress">Enviando…</label>
-                  <progress id="pw-upload-progress" max={upload.total} value={upload.sent}>
-                    {Math.round((upload.sent / Math.max(upload.total, 1)) * 100)}%
-                  </progress>
-                  <span aria-live="polite">{Math.round((upload.sent / Math.max(upload.total, 1)) * 100)}%</span>
-                  <Button size="sm" variant="ghost" onClick={() => handle.current?.abort()}>
-                    Interromper
-                  </Button>
-                </div>
-              )}
-              {upload.phase === 'done' && <Alert tone="success">Pacote recebido e conferido pela Platform.</Alert>}
-              {upload.phase === 'refused' && <Alert tone="danger">{upload.text}</Alert>}
-              {upload.phase === 'uncertain' && (
-                <Alert tone="warning" title="O envio foi interrompido ou ficou sem resposta.">
-                  <Stack gap={2}>
-                    <span>Os bytes podem ter chegado. Nada é reenviado automaticamente: confira a versão antes de decidir.</span>
-                    <span>
-                      <Button size="sm" variant="secondary" onClick={() => void reconcile()}>
-                        Conferir a versão
-                      </Button>
-                    </span>
-                  </Stack>
-                </Alert>
-              )}
-              {upload.phase === 'reconciled' && upload.arrived !== 'unknown' && (
-                <Alert tone={upload.arrived === 'yes' ? 'success' : 'info'}>
-                  {upload.arrived === 'yes'
-                    ? 'Conferido: a Platform tem o pacote com o mesmo SHA-256 do arquivo escolhido.'
-                    : upload.serverSha256
-                      ? 'Conferido: o pacote deste arquivo não chegou; o rascunho continua com o pacote mostrado acima. Nada é reenviado sozinho: você pode enviar de novo.'
-                      : 'Conferido: o pacote deste arquivo não chegou; o rascunho continua sem pacote. Nada é reenviado sozinho: você pode enviar de novo.'}
-                </Alert>
-              )}
-              {upload.phase === 'reconciled' && upload.arrived === 'unknown' && (
-                <Alert tone="warning" title="Não foi possível comparar com o arquivo escolhido.">
-                  {upload.serverSha256 ? (
-                    <>
-                      Este navegador não calculou o SHA-256 do arquivo. A Platform tem um pacote com SHA-256 <Hash value={upload.serverSha256} />:
-                      compare com o do seu arquivo antes de enviar de novo.
-                    </>
-                  ) : (
-                    'A versão ainda não tem pacote. Você pode enviar de novo.'
-                  )}
-                </Alert>
-              )}
-              <div>
-                <Button onClick={send} disabled={!file || upload.phase === 'sending' || upload.phase === 'uncertain' || version.refreshing} loading={upload.phase === 'sending'}>
-                  Enviar pacote
-                </Button>
-              </div>
-            </Stack>
-          </Card>
-        )}
-      </section>
-
-      {draft && can('automation.manage') && (
-        <section className="pw-prod__section" aria-labelledby="comando-titulo">
-          <Heading level={2} id="comando-titulo" className="pw-prod__section-title">
-            Comando do rascunho
+        {/* mesmo desenho do bloco "Dependências": título acima do cartão */}
+        <div className="pw-version__block" role="group" aria-labelledby="ambiente-titulo">
+          <Heading level={3} id="ambiente-titulo" className="pw-prod__section-title">
+            Ambiente de execução
           </Heading>
           <Card variant="outlined" padding="lg">
-            <div className="pw-identity__form">
-              {draftMsg && <Alert tone={draftMsg.tone}>{draftMsg.text}</Alert>}
-              <Input label="Ambiente de execução" value={runtime} onChange={(e) => setRuntime(e.target.value)} hint="Formato python3.N. Em branco: python3.12." />
-              <Textarea label="Argumentos (um por linha)" value={args} onChange={(e) => setArgs(e.target.value)} hint="Até 20, cada um com até 200 caracteres." />
-              <div>
-                <Button variant="secondary" loading={savingDraft} onClick={() => void saveDraft()}>
-                  Salvar rascunho
-                </Button>
-              </div>
-            </div>
+            <Stack gap={3}>
+              <Text variant="body-sm" color="secondary" id="ambiente-explicacao">
+                É o Python que esta versão declara, no formato python3.N. Ele não escolhe o Python da máquina: na execução, cada
+                máquina usa o Python selecionado para ela.
+              </Text>
+              {editCommand ? (
+                <div className="pw-version__runtime">
+                  <Input
+                    label="Ambiente de execução"
+                    value={runtime}
+                    onChange={(e) => (setRuntime(e.target.value), setRuntimeError(undefined))}
+                    hint="Formato python3.N. Em branco: python3.12."
+                    error={runtimeError}
+                    autoComplete="off"
+                  />
+                  <span className="pw-version__runtime-button">
+                    <Button variant="secondary" loading={savingRuntime} onClick={() => void saveRuntime()}>
+                      Salvar ambiente de execução
+                    </Button>
+                  </span>
+                </div>
+              ) : (
+                <Text>
+                  <code>{data.runtime ?? '—'}</code>
+                </Text>
+              )}
+              {runtimeMsg && <Alert tone={runtimeMsg.tone}>{runtimeMsg.text}</Alert>}
+            </Stack>
           </Card>
+        </div>
+        {/* AMBIENTE-PYTHON-002: Enviar pacote -> Conferir dependencias -> Autorizar preparo na maquina -> Executar */}
+        <VersionDependencies versionId={versionId} versionNumber={data.versionNumber} packageSha={art?.sha256 ?? null} canManage={can('automation.manage')} />
+      </section>
+
+      {/* 3. Configurações avançadas: argumentos (o estado fica na página; recolher não limpa nada) */}
+      <section className="pw-prod__section" aria-labelledby="avancadas-titulo">
+        <details className="pw-version__advanced" open={advancedOpen} onToggle={(e) => setAdvancedOpen((e.currentTarget as HTMLDetailsElement).open)}>
+          <summary>
+            <span className="pw-version__summary">
+              <Heading level={2} id="avancadas-titulo" className="pw-prod__section-title">
+                Configurações avançadas
+              </Heading>
+              <span className="pw-version__summary-state">
+                <Text as="span" variant="body-sm" color="secondary">
+                  {argumentsCount(savedArgsList.length)}
+                </Text>
+                {argsDirty && <Badge tone="warning">Alterações não salvas</Badge>}
+              </span>
+            </span>
+          </summary>
+          <Card variant="outlined" padding="lg">
+            {editCommand ? (
+              <div className="pw-version__block">
+                <Textarea
+                  ref={argsField}
+                  label="Argumentos de execução — opcional"
+                  value={args}
+                  onChange={(e) => (setArgs(e.target.value), setArgsError(undefined))}
+                  hint="Informe um argumento por linha, somente se sua automação precisar. Até 20, cada um com até 200 caracteres."
+                  error={argsError}
+                />
+                <span>
+                  <Button variant="secondary" loading={savingArgs} onClick={() => void saveArgs()}>
+                    Salvar argumentos
+                  </Button>
+                </span>
+                {argsMsg && <Alert tone={argsMsg.tone}>{argsMsg.text}</Alert>}
+              </div>
+            ) : (
+              <div className="pw-version__block">
+                <Text as="h3" variant="h4">
+                  Argumentos de execução
+                </Text>
+                {savedArgsList.length ? (
+                  <ol className="pw-version__args" aria-label="Argumentos de execução desta versão">
+                    {savedArgsList.map((a, i) => (
+                      <li key={i}>
+                        <code className="pw-break">{a}</code>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <Text color="secondary">Nenhum argumento.</Text>
+                )}
+              </div>
+            )}
+          </Card>
+        </details>
+      </section>
+
+      {/* 4. Pacote, publicação, autorização e execução */}
+      {(uploadsHere || downloadsHere || upload.phase === 'changed' || (!art && draft)) && (
+        <section className="pw-prod__section" aria-labelledby="pacote-titulo">
+          <Heading level={2} id="pacote-titulo" className="pw-prod__section-title">
+            Pacote
+          </Heading>
+          {upload.phase === 'changed' && (
+            <Alert tone="warning" title="O rascunho mudou desde que você abriu esta página. Nada foi sobrescrito.">
+              {!upload.fresh ? (
+                'Outra aba ou pessoa alterou este rascunho e o seu envio não foi aplicado. Atualize a página para ver o pacote atual antes de decidir.'
+              ) : upload.fresh.status !== 'DRAFT' ? (
+                'A versão foi publicada em outra aba ou por outra pessoa, e o seu envio não foi aplicado. Para mudar o pacote, crie uma nova versão na automação.'
+              ) : (
+                <>
+                  Outra aba ou pessoa enviou um pacote a este rascunho; o seu envio não foi aplicado. Ficou na Platform{' '}
+                  <PackageBrief artifact={upload.fresh.artifact} technical={false} />. Confira em “Detalhes” e, se ainda quiser
+                  trocar pelo seu arquivo, envie de novo: o próximo envio considera o pacote que ficou.
+                </>
+              )}
+            </Alert>
+          )}
+          {!art && !uploadsHere && <StateView status="neutral" title="Esta versão ainda não tem pacote." />}
+          {downloadsHere && (
+            <DownloadPackage
+              org={org}
+              versionId={versionId}
+              sha256={art!.sha256!}
+              fileName={`${art!.packageName ?? 'pacote'}-${art!.packageVersion ?? art!.sha256!.slice(0, 12)}.zip`.replace(/[^A-Za-z0-9._-]/g, '_')}
+            />
+          )}
+
+          {uploadsHere && (
+            <Card variant="outlined" padding="lg">
+              <Stack gap={3}>
+                <Text as="h3" variant="h4">
+                  {art ? 'Substituir o pacote' : 'Enviar o pacote'}
+                </Text>
+                <Text variant="body-sm" color="secondary">
+                  O Studio gera uma pasta com o pacote. Compacte o CONTEÚDO dela num arquivo .zip (o manifest.json na raiz) e
+                  envie aqui. A Platform confere o manifesto e o hash de cada arquivo; o navegador não abre nem executa o
+                  pacote. O Studio não publica automaticamente.
+                  {art && ' O pacote atual continua valendo até a Platform aceitar o novo; um arquivo recusado não muda nada.'}
+                </Text>
+                {/* campo de arquivo composto com as classes do Field da lib (o Field não é exportado e o Input da lib
+                    controla `value`, o que o navegador proíbe em type=file) — encaminhado à equipe da lib */}
+                <div className="nk-field">
+                  <label className="nk-field__label" htmlFor="pw-pacote">
+                    Arquivo .zip do pacote
+                  </label>
+                  <input
+                    id="pw-pacote"
+                    className="pw-file"
+                    type="file"
+                    accept=".zip,application/zip"
+                    onChange={(e) => void choose(e)}
+                    // com resultado desconhecido, escolher outro arquivo reabriria o envio sem a conferência
+                    disabled={upload.phase === 'sending' || upload.phase === 'uncertain'}
+                    aria-invalid={fileProblem ? true : undefined}
+                    aria-describedby="pw-pacote-message"
+                  />
+                  <p id="pw-pacote-message" className={fileProblem ? 'nk-field__message nk-field__message--error' : 'nk-field__message'}>
+                    {fileProblem ?? 'Até 50 MiB.'}
+                  </p>
+                </div>
+                {file && (
+                  <Text variant="body-sm">
+                    {file.name} · {mib(file.size)}
+                  </Text>
+                )}
+                {upload.phase === 'sending' && (
+                  <div className="pw-upload">
+                    <label htmlFor="pw-upload-progress">Enviando…</label>
+                    <progress id="pw-upload-progress" max={upload.total} value={upload.sent}>
+                      {Math.round((upload.sent / Math.max(upload.total, 1)) * 100)}%
+                    </progress>
+                    <span aria-live="polite">{Math.round((upload.sent / Math.max(upload.total, 1)) * 100)}%</span>
+                    <Button size="sm" variant="ghost" onClick={() => handle.current?.abort()}>
+                      Interromper
+                    </Button>
+                  </div>
+                )}
+                {upload.phase === 'done' && <Alert tone="success">Pacote recebido e conferido pela Platform.</Alert>}
+                {upload.phase === 'refused' && <Alert tone="danger">{upload.text}</Alert>}
+                {upload.phase === 'uncertain' && (
+                  <Alert tone="warning" title="O envio foi interrompido ou ficou sem resposta.">
+                    <Stack gap={2}>
+                      <span>Os bytes podem ter chegado. Nada é reenviado automaticamente: confira a versão antes de decidir.</span>
+                      <span>
+                        <Button size="sm" variant="secondary" onClick={() => void reconcile()}>
+                          Conferir a versão
+                        </Button>
+                      </span>
+                    </Stack>
+                  </Alert>
+                )}
+                {upload.phase === 'reconciled' && upload.arrived !== 'unknown' && (
+                  <Alert tone={upload.arrived === 'yes' ? 'success' : 'info'}>
+                    {upload.arrived === 'yes'
+                      ? 'Conferido: a Platform tem o pacote deste arquivo (os mesmos bytes).'
+                      : upload.hasPackage
+                        ? 'Conferido: o pacote deste arquivo não chegou; o rascunho continua com o pacote anterior. Nada é reenviado sozinho: você pode enviar de novo.'
+                        : 'Conferido: o pacote deste arquivo não chegou; o rascunho continua sem pacote. Nada é reenviado sozinho: você pode enviar de novo.'}
+                  </Alert>
+                )}
+                {upload.phase === 'reconciled' && upload.arrived === 'unknown' && (
+                  <Alert tone="warning" title="Não foi possível comparar com o arquivo escolhido.">
+                    {upload.hasPackage
+                      ? 'Este navegador não conseguiu conferir os bytes do arquivo. A Platform tem um pacote neste rascunho: confira o tamanho, a quantidade de arquivos e a data de recebimento em “Detalhes” antes de enviar de novo.'
+                      : 'A versão ainda não tem pacote. Você pode enviar de novo.'}
+                  </Alert>
+                )}
+                <div>
+                  <Button onClick={send} disabled={!file || upload.phase === 'sending' || upload.phase === 'uncertain' || version.refreshing} loading={upload.phase === 'sending'}>
+                    Enviar pacote
+                  </Button>
+                </div>
+              </Stack>
+            </Card>
+          )}
         </section>
       )}
-
-      {/* AMBIENTE-PYTHON-002: Enviar pacote -> Conferir dependencias -> Autorizar preparo na maquina -> Executar */}
-      <VersionDependencies
-        versionId={versionId}
-        versionNumber={data.versionNumber}
-        packageSha={art?.sha256 ?? null}
-        canManage={can('automation.manage')}
-      />
 
       {draft && can('automation.publish') && (
         <section className="pw-prod__section" aria-labelledby="publicar-titulo">
@@ -509,6 +590,8 @@ export function VersionPage() {
           externalPackage={data.artifact?.packageKind === 'EXTERNAL_PYTHON'}
         />
       )}
+
+      <VersionDetailsDialog open={detailsOpen} onClose={() => setDetailsOpen(false)} returnFocus={detailsButton} version={data} />
 
       <StepUpDialog<LifecycleVersion>
         open={publishing}
