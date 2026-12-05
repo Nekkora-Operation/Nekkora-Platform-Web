@@ -27,7 +27,7 @@ export function ProductFooterCompact({ now = new Date() }: { now?: Date }) {
 }
 
 /**
- * "Sobre esta versão" (Minha conta e Segurança da conta): o diagnóstico completo, para informar num relato de problema -
+ * "Sobre esta versão" (Segurança da conta): o diagnóstico completo, para informar num relato de problema -
  * a versão do produto e, à parte, o que está de fato rodando (commit e linha do frontend, API e Nekkora-lib).
  */
 export function VersionDetails({ info = buildInfo() }: { info?: BuildInfo }) {

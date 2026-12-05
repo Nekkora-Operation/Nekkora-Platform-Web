@@ -4,6 +4,7 @@ import { MemoryRouter, useNavigate, type NavigateFunction } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { csrfStore } from '../api/csrf';
 import { sessionMemory } from '../app/notices';
+import { productLine } from '../app/product';
 import { channelOf, versionLine } from '../app/version';
 import { AppRoutes } from '../app/AppRoutes';
 import { location, user } from '../test/helpers';
@@ -192,14 +193,21 @@ describe('página inicial da organização: próximo passo', () => {
     expect(screen.queryByText('Próximo passo')).toBeNull();
   });
 
-  it('Minha conta: e-mail, identificador da organização e a versão em execução', async () => {
+  it('Minha conta: e-mail, identificador da organização e aparência; sem "Sobre esta versão" (MINHA-CONTA-UI-001)', async () => {
     area();
     renderApp(`/o/${ORG}/conta`);
-    expect(await screen.findByRole('heading', { name: 'Minha conta', level: 1 })).toBeInTheDocument();
-    expect(screen.getByText('ana@empresa.com')).toBeInTheDocument();
-    expect(screen.getByText(ORG)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Sobre esta versão' })).toBeInTheDocument();
-    expect(screen.getByText('Nekkora-lib')).toBeInTheDocument();
+    const h1 = await screen.findByRole('heading', { name: 'Minha conta', level: 1 });
+    const main = h1.closest('main') ?? document.body;
+    expect(within(main).getByText('ana@empresa.com')).toBeInTheDocument();
+    expect(within(main).getByText(ORG)).toBeInTheDocument();
+    expect(within(main).getByRole('link', { name: 'Segurança da conta (senha e autenticação)' })).toBeInTheDocument();
+    expect(within(main).getByRole('heading', { name: 'Aparência' })).toBeInTheDocument();
+    // a seção saiu inteira: título, diagnóstico (commit, linha, API, lib) e o aviso de versão candidata
+    expect(screen.queryByRole('heading', { name: 'Sobre esta versão' })).toBeNull();
+    for (const t of ['Platform Web', 'Platform API', 'Nekkora-lib', 'Linha', 'Esta é uma versão candidata: ainda não foi integrada à main.'])
+      expect(within(main).queryByText(t)).toBeNull();
+    // a versão do produto continua no rodapé do menu lateral
+    expect(screen.getByText(productLine())).toBeInTheDocument();
   });
 });
 
