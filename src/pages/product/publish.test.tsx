@@ -159,7 +159,9 @@ describe('publicação compreensível (T05)', () => {
     for (const p of publishes()) expect(p.body).toEqual({ expectedArtifactSha256: SHA, expectedPackageFingerprint: FP });
     // publicar não é executar: nenhum outro ato enviado
     expect(api.sent('POST', /run-requests|local-run-authorizations|executions/)).toEqual([]);
-    expect(await screen.findByText('Publicada (imutável)')).toBeInTheDocument();
+    // VERSAO-UI-001: o estado fica em "Detalhes da versão"
+    fireEvent.click(screen.getByRole('button', { name: 'Detalhes' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Detalhes da versão' })).getByText('Publicada (imutável)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Publicar versão' })).toBeNull();
   });
 
@@ -212,6 +214,7 @@ describe('publicação compreensível (T05)', () => {
       stepUpDone() ? { status: 409, body: { error: 'conflict' } } : needsStepUp,
     );
     const dialog = await openDialog();
+    const reads = api.sent('GET', `/api/v1/o/${ORG}/automation-versions/${VERSION}`).length;
     current = version({ sha: 'd'.repeat(64) }); // outra aba trocou o pacote
     await confirmPublish(dialog);
     expect(await within(dialog).findByText(/o pacote mudou depois da sua conferência/)).toBeInTheDocument();
@@ -219,8 +222,11 @@ describe('publicação compreensível (T05)', () => {
     for (const p of publishes()) expect(p.body).toEqual({ expectedArtifactSha256: SHA, expectedPackageFingerprint: FP }); // o par conferido, não o novo
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(await screen.findByText('d'.repeat(64))).toBeInTheDocument(); // a versão foi relida
-    expect(screen.getByText('Rascunho')).toBeInTheDocument();
+    // a versão foi relida (VERSAO-UI-001: o SHA-256 não aparece mais na página) e continua rascunho
+    await waitFor(() => expect(api.sent('GET', `/api/v1/o/${ORG}/automation-versions/${VERSION}`).length).toBeGreaterThan(reads));
+    expect(screen.queryByText('d'.repeat(64))).toBeNull();
+    expect(screen.queryByText('Versão publicada: não muda mais.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Publicar versão' })).toBeInTheDocument();
   });
 
   it('A1, 429: diz quando tentar de novo (Retry-After), mantém a conferência, segura o botão e não reenvia sozinho', async () => {
@@ -292,7 +298,7 @@ describe('publicação compreensível (T05)', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(stepUps()).toEqual([]);
     expect(publishes()).toEqual([]);
-    expect(screen.getByText('Rascunho')).toBeInTheDocument();
+    expect(screen.queryByText('Versão publicada: não muda mais.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Publicar versão' })).toBeEnabled();
   });
 
@@ -320,7 +326,7 @@ describe('Baixar pacote da versão publicada (AGENT-CLIENT-PACOTES-001, T03)', (
   const abrir = async (status: 'DRAFT' | 'PUBLISHED') => {
     api.on('GET', `/api/v1/o/${ORG}/automation-versions/${VERSION}`, 'getAutomationVersion', { status: 200, body: version({ status, external: true }) });
     renderApp(`/o/${ORG}/versoes/${VERSION}`);
-    await screen.findByText('SHA-256 dos bytes do ZIP');
+    await screen.findByRole('heading', { name: 'Python e dependências', level: 2 });
   };
 
   it('versão publicada, com automation.manage: o botão aparece e diz que baixar não executa', async () => {
@@ -347,7 +353,8 @@ describe('Baixar pacote da versão publicada (AGENT-CLIENT-PACOTES-001, T03)', (
       },
     });
     await abrir('PUBLISHED');
-    await screen.findByText('Publicada (imutável)');
+    await screen.findByText('Versão publicada: não muda mais.');
+    await screen.findByRole('heading', { name: 'Autorizações de execução local' });
     expect(screen.queryByRole('button', { name: 'Baixar pacote' })).toBeNull();
   });
 });

@@ -141,11 +141,18 @@ export function LocalRunAuthorizations({
         ]),
     { key: 'origem', header: 'Origem', render: (a) => (a.sourceKind ? SOURCE_KIND[a.sourceKind] : '—') },
     { key: 'worker', header: 'Máquina', render: (a) => workerName(a.workerId) },
-    {
-      key: 'impressao',
-      header: 'Impressão do pacote',
-      render: (a) => (a.packageFingerprint ? <code className="pw-hash">{short(a.packageFingerprint)}</code> : 'sem pacote (o código fica na máquina)'),
-    },
+    // VERSAO-UI-001: na página da versão, toda autorização listada é do pacote desta versão; a impressão não é mostrada
+    // (o vínculo pela impressão continua na API e no Agent)
+    ...(version
+      ? []
+      : [
+          {
+            key: 'impressao',
+            header: 'Impressão do pacote',
+            render: (a: LocalRunAuthorization) =>
+              a.packageFingerprint ? <code className="pw-hash">{short(a.packageFingerprint)}</code> : 'sem pacote (o código fica na máquina)',
+          },
+        ]),
     { key: 'ate', header: 'Vale até', render: (a) => <DateTimeText iso={a.validUntil} /> },
     {
       key: 'acoes',

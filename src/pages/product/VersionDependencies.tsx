@@ -33,9 +33,12 @@ export const LINE_KIND: Record<RequirementLine['kind'], string> = {
 };
 
 /**
- * AMBIENTE-PYTHON-002 — "Dependências Python" de uma versão (077). As do pacote vêm fixas (mudar exige outro pacote); as
+ * AMBIENTE-PYTHON-002 — dependências de uma versão (077). As do pacote vêm fixas (mudar exige outro pacote); as
  * acrescentadas aqui valem só para esta versão. A leitura de cada texto é feita pela API (as mesmas regras do aplicativo):
  * a tela só mostra o que ela devolve. Importar ou incluir passa sempre por uma prévia; nada é gravado até "Salvar".
+ *
+ * VERSAO-UI-001: é a parte "Dependências" do bloco "Python e dependências" da página da versão (título de nível 3, com
+ * o id `dependencias-titulo` que o atalho "Declarar as dependências desta versão" usa).
  */
 
 const NL = String.fromCharCode(10);
@@ -50,9 +53,9 @@ export const ORIGIN: Record<RequirementOrigin | 'PACKAGE', string> = {
 };
 
 export const DEPS = {
-  TITLE: 'Dependências Python',
+  TITLE: 'Dependências',
   INTRO:
-    'Bibliotecas Python que esta versão precisa. As do pacote vêm fixas; as que você acrescentar aqui valem só para esta versão. Nada é instalado no Python da máquina: na execução pela Platform, a máquina instala esta lista num ambiente temporário.',
+    'Bibliotecas necessárias para esta versão. As incluídas no pacote são fixas; as adicionadas aqui valem somente para esta versão. No modo “Ambiente por execução”, as dependências autorizadas são instaladas em um ambiente temporário. No modo “Python preparado”, elas precisam estar disponíveis no Python escolhido.',
   NO_PACKAGE: 'Envie o pacote para conferir as dependências desta versão.',
   FILE_FOUND: (n: number) => `Encontramos requirements.txt na raiz do pacote: ${n} ${n === 1 ? 'biblioteca' : 'bibliotecas'} com versão exata.`,
   FILE_ABSENT:
@@ -188,12 +191,12 @@ export function VersionDependencies({
   if (load.status === 'loading' || load.status === 'absent') return null;
 
   const section = (children: React.ReactNode) => (
-    <section className="pw-prod__section" aria-labelledby="dependencias-titulo">
-      <Heading level={2} id="dependencias-titulo" className="pw-prod__section-title">
+    <div className="pw-version__block" role="group" aria-labelledby="dependencias-titulo">
+      <Heading level={3} id="dependencias-titulo" className="pw-prod__section-title">
         {DEPS.TITLE}
       </Heading>
       {children}
-    </section>
+    </div>
   );
 
   if (load.status === 'error') return section(<LoadErrorState error={load.error} onRetry={() => void reload()} />);
@@ -474,6 +477,7 @@ export function VersionDependencies({
 
         {editable ? (
           <>
+            {/* VERSAO-UI-001: rótulos acima, ajuda e erro abaixo de cada campo; o botão alinha com os campos (version.css) */}
             <form className="pw-deps__add" onSubmit={(e) => void add(e)} aria-label={DEPS.ADD_LEGEND}>
               <Input label={DEPS.LIB} hint={DEPS.LIB_HINT} value={lib} onChange={(e) => (setLib(e.target.value), setAddError(null))} autoComplete="off" />
               <Input
