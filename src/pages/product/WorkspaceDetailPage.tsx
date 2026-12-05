@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useWorkspacePermissions } from '../../area/useWorkspacePermissions';
 import { PermissionsUnverified } from '../../area/PermissionsUnverified';
-import { RemoteMachines } from '../agents/RemoteMachines';
 import { useParams } from 'react-router';
 import { Alert, Button, Card, DescriptionList, Dialog, Heading, LoadMore, Stack, StateView, Text } from 'nekkora-lib';
 import { useInternalArea } from '../../area/InternalShell';
@@ -143,8 +142,6 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
           </>
         )}
       </section>
-
-      {perms.status === 'ready' && perms.has('automation.execute') && <RemoteMachines workspaceId={w.workspaceId} />}
 
       <Dialog open={detailsOpen} title="Detalhes do ambiente" onClose={() => setDetailsOpen(false)} returnFocus={detailsButton}>
         <DescriptionList

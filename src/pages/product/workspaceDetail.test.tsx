@@ -82,7 +82,6 @@ beforeEach(() => {
   });
   automations = [automation('11111111-1111-4111-8111-111111111111', 'Conciliação bancária'), automation('11111111-1111-4111-8111-111111111112', 'Fechamento mensal')];
   api.on('GET', new RegExp(`/api/v1/o/${ORG}/workspaces/${WS}/automations`), 'listAutomations', () => ({ status: 200, body: { items: automations, nextCursor: null } }));
-  api.on('GET', new RegExp(`/api/v1/o/${ORG}/workspaces/${WS}/remote-machines`), 'listRemoteMachines', { status: 200, body: { items: [] } });
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -122,7 +121,7 @@ describe('AMBIENTE-UI-001: disposição da página do ambiente de trabalho', () 
 
   it('as autorizações de execução local saem da página, com as leituras exclusivas desse bloco', async () => {
     await open();
-    await waitFor(() => expect(api.sent('GET', /\/remote-machines$/).length).toBeGreaterThan(0));
+    await screen.findByText('Conciliação bancária');
     expect(screen.queryByRole('heading', { name: /Autorizações de execução local/ })).toBeNull();
     expect(screen.queryByText('Nenhuma autorização de execução local neste ambiente de trabalho.')).toBeNull();
     expect(screen.queryByText('Carregando autorizações…')).toBeNull();

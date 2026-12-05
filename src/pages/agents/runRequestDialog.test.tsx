@@ -118,7 +118,6 @@ beforeEach(() => {
     },
   });
   api.on('GET', new RegExp(`/api/v1/o/${ORG}/workspaces/${WS}/automations`), 'listAutomations', { status: 200, body: { items: [], nextCursor: null } });
-  api.on('GET', `/api/v1/o/${ORG}/workspaces/${WS}/remote-machines`, 'listRemoteMachines', { status: 200, body: { items: [] } });
   api.on('GET', `/api/v1/o/${ORG}/workspaces/${WS}/local-run-authorizations`, 'listLocalRunAuthorizations', {
     status: 200,
     body: {
