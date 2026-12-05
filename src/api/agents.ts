@@ -17,7 +17,6 @@ type S = components['schemas'];
 export type Agent = S['AgentList']['items'][number];
 export type Worker = S['WorkerList']['items'][number];
 export type AgentCode = S['AgentCode'];
-export type RemoteMachine = S['RemoteMachineList']['items'][number];
 export type PythonEnvironment = S['PythonEnvironmentList']['items'][number];
 export type LocalRunAuthorization = S['LocalRunAuthorization'];
 export type AgentRun = S['AgentRun'];
@@ -54,14 +53,6 @@ export function createPairingCode(
   body: { agentName: string; workerId?: string; workerName?: string; expiresInMinutes?: number; remoteExecution?: true },
 ): Promise<AgentCode> {
   return send(org, 'createAgentPairingCode', '/agent-enrollments', { method: 'POST', body });
-}
-
-/**
- * Máquinas habilitadas para execução remota de um workspace, com o estado INDICATIVO (não reserva a máquina). Exige
- * automation.execute no workspace; sem ela, 404 como as demais leituras do workspace.
- */
-export function listRemoteMachines(org: string, workspaceId: string): Promise<S['RemoteMachineList']> {
-  return send(org, 'listRemoteMachines', `/workspaces/${id(workspaceId)}/remote-machines`);
 }
 
 /**
