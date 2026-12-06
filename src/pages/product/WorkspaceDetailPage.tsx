@@ -97,7 +97,7 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
           </>
         )}
       </Alert>
-      {perms.status === 'unknown' && <PermissionsUnverified actions="Criar automação e as máquinas habilitadas" onRetry={perms.retry} />}
+      {perms.status === 'unknown' && <PermissionsUnverified actions="Criar automação" onRetry={perms.retry} />}
 
       <section className="pw-prod__section" aria-labelledby="automacoes-titulo">
         <div className="pw-prod__section-head">
