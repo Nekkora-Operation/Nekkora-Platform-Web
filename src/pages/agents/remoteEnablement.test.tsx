@@ -16,9 +16,7 @@ import { AGENT_AVAILABLE_DESCRIPTION, CLIENT_CONFIRMATION_REQUIRED, CLIENT_UNAVA
 const ORG = '0a6e1f9c-3b2d-4c5e-8f71-2a9b3c4d5e6f';
 const WS = '0b6e1f9c-3b2d-4c5e-8f71-2a9b3c4d5e6f';
 const W1 = '11111111-1111-4111-8111-111111111111';
-const W2 = '22222222-2222-4222-8222-222222222222';
 const AG1 = '33333333-3333-4333-8333-333333333333';
-const AG2 = '44444444-4444-4444-8444-444444444444';
 const ENR = '55555555-5555-4555-8555-555555555555';
 const MEMBER = '66666666-6666-4666-8666-666666666666';
 const T = '2026-11-10T12:00:00Z';
@@ -198,112 +196,28 @@ describe('Workers: código para habilitar execução remota (T01a)', () => {
   });
 });
 
-describe('Workspace: máquinas habilitadas para execução remota (T01a)', () => {
+describe('AMBIENTE-UI-003: a página do ambiente de trabalho não mostra as máquinas habilitadas', () => {
+  // A consulta das máquinas fica na aba Máquinas. A rota continua respondendo (e com máquina habilitada), mas a página
+  // do ambiente não a pede, nem mostra título, explicação, tabela, estado vazio ou "Atualizar estado".
   const open = async () => {
     renderApp(`/o/${ORG}/workspaces/${WS}`);
     await screen.findByRole('heading', { name: 'Financeiro', level: 1 });
+    await screen.findByRole('heading', { name: 'Automações', level: 2 });
   };
-  const section = () => screen.queryByRole('heading', { name: 'Máquinas habilitadas para execução remota' });
-
-  it('mostra cada máquina com o estado em palavras e diz que o estado não reserva nem autoriza', async () => {
-    let items = [
-      machine(),
-      machine({ workerId: W2, workerName: 'Worker fiscal', agentId: AG2, agentName: 'ESTACAO-02', state: 'INCOMPATIBLE', receiving: 'ENABLED' }),
-    ];
-    api.on('GET', MACHINES, 'listRemoteMachines', () => ({ status: 200, body: { items } }));
-    await open();
-    await waitFor(() => expect(section()).toBeInTheDocument());
-    const table = screen.getByRole('table', { name: /Máquinas habilitadas para execução remota/ });
-    const rows = within(table).getAllByRole('row');
-    expect(within(rows[1]).getByText('Disponível')).toBeInTheDocument();
-    expect(within(rows[1]).getByText('ESTACAO-01')).toBeInTheDocument();
-    expect(within(rows[1]).getByText('Worker financeiro')).toBeInTheDocument();
-    expect(within(rows[1]).getByText('Versão do aplicativo: 0.1.0+client')).toBeInTheDocument();
-    expect(within(rows[2]).getByText('Incompatível')).toBeInTheDocument();
-    expect(within(rows[2]).getByText(/não executa solicitações da Platform/)).toBeInTheDocument();
-    expect(screen.getByText(/não reserva a máquina/)).toBeInTheDocument();
-    expect(screen.getByText(/não autoriza\s+nenhuma automação/)).toBeInTheDocument();
-    // nesta entrega a tela só mostra: nenhum botão de solicitar execução nesta seção
-    expect(within(table).queryByRole('button', { name: /Executar|Solicitar/ })).toBeNull();
-
-    // T01c: as versões de Python são pedidas só no clique, por máquina; só versão e tipo aparecem
-    const PY = `/api/v1/o/${ORG}/workspaces/${WS}/remote-machines/${AG1}/python-environments`;
-    api.on('GET', PY, 'listRemoteMachinePythonEnvironments', {
-      status: 200,
-      body: {
-        items: [
-          { environmentId: 'a'.repeat(43), pythonVersion: '3.13.1', kind: 'VIRTUAL_ENVIRONMENT', observedAt: T, reportedAt: T },
-          { environmentId: 'b'.repeat(43), pythonVersion: '3.12.4', kind: 'INSTALLATION', observedAt: T, reportedAt: T },
-        ],
-      },
-    });
-    expect(api.sent('GET', /python-environments/)).toEqual([]);
-    fireEvent.click(within(rows[1]).getByRole('button', { name: 'Ver versões de Python de ESTACAO-01' }));
-    const versions = await within(rows[1]).findByRole('list', { name: 'Versões de Python de ESTACAO-01' });
-    expect(within(versions).getByText('Python 3.13.1 (ambiente virtual)')).toBeInTheDocument();
-    expect(within(versions).getByText('Python 3.12.4 (instalação)')).toBeInTheDocument();
-    expect(versions.textContent).not.toContain('a'.repeat(43));
-    expect(api.sent('GET', PY)).toHaveLength(1);
-    // máquina que ainda não informou nada; e falha de leitura, sem inventar versão
-    const PY2 = `/api/v1/o/${ORG}/workspaces/${WS}/remote-machines/${AG2}/python-environments`;
-    let fail = true;
-    api.on('GET', PY2, 'listRemoteMachinePythonEnvironments', () => (fail ? { status: 503, body: { error: 'service_unavailable' } } : { status: 200, body: { items: [] } }));
-    fireEvent.click(within(rows[2]).getByRole('button', { name: 'Ver versões de Python de ESTACAO-02' }));
-    expect(await within(rows[2]).findByText('Não foi possível consultar. Tente de novo.')).toBeInTheDocument();
-    fail = false;
-    fireEvent.click(within(rows[2]).getByRole('button', { name: 'Ver versões de Python de ESTACAO-02' }));
-    expect(await within(rows[2]).findByText(/ainda não informou versões de Python/)).toBeInTheDocument();
-
-    // atualizar relê o servidor
-    items = [machine({ state: 'PAUSED', receiving: 'PAUSED' })];
-    fireEvent.click(screen.getByRole('button', { name: 'Atualizar estado' }));
-    await waitFor(() => expect(screen.getByText('Pausada')).toBeInTheDocument());
-    expect(screen.queryByText('ESTACAO-02')).toBeNull();
-    expect(api.sent('GET', MACHINES).length).toBeGreaterThanOrEqual(2);
-  });
 
   it.each([
-    ['OFFLINE', 'Offline'],
-    ['BUSY', 'Ocupada'],
-    ['NO_DISK_SPACE', 'Sem espaço em disco'],
-  ])('estado %s aparece como "%s"', async (state, label) => {
-    api.on('GET', MACHINES, 'listRemoteMachines', { status: 200, body: { items: [machine({ state, lastHeartbeatAt: state === 'OFFLINE' ? null : T })] } });
+    ['com automation.execute (quem ainda via a seção)', ['automation.read', 'automation.execute', 'automation.manage']],
+    ['só leitura', ['automation.read']],
+  ])('%s: sem a seção e sem consultar as máquinas', async (_perfil, permissions) => {
+    setup(permissions);
+    api.on('GET', MACHINES, 'listRemoteMachines', { status: 200, body: { items: [machine()] } });
     await open();
-    expect(await screen.findByText(label)).toBeInTheDocument();
-  });
-
-  it('sem máquina habilitada, a seção não aparece', async () => {
-    api.on('GET', MACHINES, 'listRemoteMachines', { status: 200, body: { items: [] } });
-    await open();
-    await waitFor(() => expect(api.sent('GET', MACHINES).length).toBeGreaterThan(0));
-    expect(section()).toBeNull();
-  });
-
-  it('Platform sem o recurso (404): a seção não aparece e a página segue', async () => {
-    api.on('GET', MACHINES, 'listRemoteMachines', { status: 404, body: { error: 'not_found' } });
-    await open();
-    await waitFor(() => expect(api.sent('GET', MACHINES).length).toBeGreaterThan(0));
-    expect(section()).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Autorizações de execução local' })).toBeInTheDocument();
-  });
-
-  it('sem automation.execute no ambiente de trabalho, a lista nem é pedida', async () => {
-    setup(['automation.read']);
-    await open();
-    await screen.findByRole('heading', { name: 'Autorizações de execução local' });
-    expect(api.sent('GET', MACHINES)).toEqual([]);
-    expect(section()).toBeNull();
-  });
-
-  it('falha de leitura: erro com nova tentativa, sem inventar estado', async () => {
-    let fail = true;
-    api.on('GET', MACHINES, 'listRemoteMachines', () => (fail ? { status: 503, body: { error: 'service_unavailable' } } : { status: 200, body: { items: [machine()] } }));
-    await open();
-    await waitFor(() => expect(section()).toBeInTheDocument());
-    expect(screen.queryByText('Disponível')).toBeNull();
-    fail = false;
-    fireEvent.click(screen.getByRole('button', { name: /Tentar/ }));
-    expect(await screen.findByText('Disponível')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Máquinas habilitadas para execução remota/ })).toBeNull();
+    expect(screen.queryByRole('table', { name: /Máquinas habilitadas/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Atualizar estado' })).toBeNull();
+    expect(screen.queryByText(/não reserva a máquina/)).toBeNull();
+    expect(screen.queryByText('ESTACAO-01')).toBeNull();
+    expect(api.sent('GET', /\/remote-machines/)).toEqual([]);
   });
 });
 

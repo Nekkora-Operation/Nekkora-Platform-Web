@@ -1,0 +1,108 @@
+/* VERSAO-UI-001 — página da versão: Python e dependências, Configurações avançadas e a linha de inclusão manual. */
+
+.pw-version__block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nk-space-3);
+  min-width: 0;
+}
+
+/*
+ * Campo + botão na mesma linha (ambiente de execução; Biblioteca / Versão / Incluir biblioteca): rótulos acima, ajuda e
+ * erro abaixo de cada campo. O botão desce a altura do rótulo (tamanho da fonte do rótulo x altura de linha + o espaço do
+ * Field da lib) e fica na altura do campo; mensagens longas crescem para baixo sem empurrar nem cobrir os controles.
+ */
+.pw-version__runtime,
+.pw-deps__add {
+  --pw-label-offset: calc(var(--nk-font-size-sm) * var(--nk-line-height-normal) + 6px);
+  display: grid;
+  gap: var(--nk-space-2) var(--nk-space-4);
+  align-items: start;
+}
+.pw-version__runtime {
+  grid-template-columns: minmax(0, 18rem) auto;
+}
+.pw-deps__add {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+.pw-version__runtime-button,
+.pw-deps__add-button {
+  display: flex;
+  padding-top: var(--pw-label-offset);
+}
+
+.pw-deps__actions,
+.pw-deps__save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nk-space-2);
+}
+
+/* tela estreita (e zoom de 200%): um controle por linha; o botão deixa de descer a altura do rótulo */
+@media (max-width: 40rem) {
+  .pw-version__runtime,
+  .pw-deps__add {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pw-version__runtime-button,
+  .pw-deps__add-button {
+    padding-top: 0;
+  }
+}
+
+/* Configurações avançadas: título da seção no próprio <summary>, com o resumo dos argumentos salvos ao lado */
+.pw-version__advanced > summary {
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--nk-radius-md);
+  padding: var(--nk-space-1) 0;
+}
+.pw-version__advanced > summary::-webkit-details-marker {
+  display: none;
+}
+.pw-version__advanced > summary:focus-visible {
+  outline: 2px solid var(--nk-color-accent);
+  outline-offset: 2px;
+}
+.pw-version__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nk-space-1) var(--nk-space-3);
+}
+.pw-version__summary::before {
+  content: '';
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--nk-transition);
+}
+.pw-version__advanced[open] .pw-version__summary::before {
+  transform: rotate(45deg);
+}
+.pw-version__summary-state {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--nk-space-2);
+}
+.pw-version__advanced[open] > summary {
+  margin-bottom: var(--nk-space-3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pw-version__summary::before {
+    transition: none;
+  }
+}
+
+.pw-version__args {
+  margin: 0;
+  padding-left: var(--nk-space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--nk-space-1);
+}

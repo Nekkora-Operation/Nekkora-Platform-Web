@@ -5,6 +5,8 @@
 .pw-prod__title { margin: 0; overflow-wrap: anywhere; }
 .pw-prod__section { display: flex; flex-direction: column; gap: var(--nk-space-3); }
 .pw-prod__section-title { margin: 0; }
+/* AMBIENTE-UI-001: título da seção à esquerda e ação à direita; em tela estreita a ação desce para a linha seguinte */
+.pw-prod__section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--nk-space-2) var(--nk-space-3); }
 .pw-prod__links { display: flex; flex-wrap: wrap; gap: var(--nk-space-2) var(--nk-space-5); }
 .pw-prod__scroll { overflow-x: auto; border-radius: var(--nk-radius-md); }
 .pw-prod__scroll:focus-visible { outline: 2px solid var(--nk-color-accent); outline-offset: 2px; }
@@ -47,3 +49,34 @@
   outline: 2px solid var(--nk-color-accent);
   outline-offset: 2px;
 }
+
+/* AMBIENTE-UI-002: automações do ambiente em cards. Duas colunas; uma quando a área de conteúdo é estreita (celular,
+   zoom de 200%). O último card de uma quantidade ímpar fica com a largura de uma coluna (a grade não o estica). */
+.pw-prod__cards-area { container-type: inline-size; }
+.pw-prod__cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--nk-space-3); }
+.pw-prod__cards > li { display: flex; min-width: 0; }
+.pw-prod__card { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--nk-space-2); }
+/* card clicável inteiro: a área do link do nome se estende sobre o card; o foco do teclado aparece no card todo */
+.pw-prod__card-title .nk-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.pw-prod__card:has(.pw-prod__card-title .nk-link:focus-visible) { box-shadow: var(--nk-focus-ring); border-color: var(--nk-color-accent-border-soft); }
+.pw-prod__card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--nk-space-3); }
+.pw-prod__card-title { margin: 0; min-width: 0; font-size: var(--nk-font-size-lg); line-height: var(--nk-line-height-tight); overflow-wrap: anywhere; }
+/* o nome é o destaque do card: o link herda o tamanho do título (o Link da lib usa um tamanho menor) */
+.pw-prod__card-title .nk-link { font-size: inherit; font-weight: var(--nk-font-weight-semibold); }
+.pw-prod__card-status { flex-shrink: 0; }
+.pw-prod__card-foot { margin-top: auto; }
+@container (max-width: 44rem) {
+  .pw-prod__cards { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* AUTOMACAO-UI-001: resumo de execuções e diálogo "Detalhes da automação" */
+.pw-auto-sum__last { min-width: 0; }
+.pw-auto-sum__last-title { margin: 0; font-size: var(--nk-font-size-lg); }
+.pw-auto-det__monitoring { border-top: 1px solid var(--nk-color-border); padding-top: var(--nk-space-4); }
+.pw-auto-det__title { margin: 0; font-size: var(--nk-font-size-lg); }
+.pw-auto-det__subtitle { margin: 0; font-size: var(--nk-font-size-md); }
+.pw-auto-det__id { display: flex; flex-wrap: wrap; align-items: center; gap: var(--nk-space-2) var(--nk-space-3); min-width: 0; }
+.pw-auto-det__id code { overflow-wrap: anywhere; min-width: 0; }
+.pw-auto-det__auths { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--nk-space-2); }
+.pw-auto-det__auths > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--nk-space-2) var(--nk-space-3); }
+.pw-auto-det__auth-text { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--nk-space-2); min-width: 0; overflow-wrap: anywhere; }

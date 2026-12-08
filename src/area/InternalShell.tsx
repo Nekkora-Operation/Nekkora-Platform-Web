@@ -5,13 +5,15 @@ import { Alert, AppShell, Button, Link, Logo, Text, UserMenu, type AppNavGroup }
 import { ThemeCycleButton } from '../components/AppearanceSection';
 import { isApiError } from '../api/http';
 import { getMyPermissions } from '../api/permissions';
-import { myOrganizations } from '../api/identity';
+import { listDemandWorkspaces } from '../api/catalog';
+import { recentOrganizations } from '../api/identity';
 import type { MyPermissions, PermissionCode } from '../api/v1';
 import { identityPath } from '../auth/flow';
 import { OperationScopeProvider, type OperationScopeValue } from '../components/operationScope';
 import { setPersistentScope } from '../admin/writeStore';
 import { orgPath, shortOrganizationId } from '../auth/organization';
 import { ProductFooter, ProductFooterCompact } from '../components/VersionInfo';
+import { OrganizationHeldNotice } from '../components/OrganizationHeld';
 import { useSession } from './session';
 import { useVisibleWorkspaces, type VisibleWorkspaces } from './useVisibleWorkspaces';
 import './InternalShell.css';
@@ -42,12 +44,43 @@ export function useInternalArea(): InternalArea {
 
 const MAIN_ID = 'conteudo';
 
+/**
+ * A2 (LICENCIAMENTO-002): o cabeçalho da área é fixo (sticky) e cobre o topo do conteúdo quando a página rola até um
+ * elemento — o foco no conteúdo ao navegar, um link "pular para o conteúdo", um alerta trazido à vista. A altura real do
+ * cabeçalho (64 px no desktop; maior no celular e com zoom, quando ele quebra linha) vira o `scroll-padding-top` do
+ * documento (InternalShell.css), medida de novo a cada mudança de tamanho. Assim o título do aviso de bloqueio, o
+ * primeiro item do conteúdo, nunca fica atrás do cabeçalho.
+ */
+function useStickyHeaderOffset() {
+  useEffect(() => {
+    const bar = document.querySelector<HTMLElement>('.nk-shell__topbar');
+    if (!bar) return;
+    const root = document.documentElement;
+    const apply = () => root.style.setProperty('--pw-topbar-height', `${Math.ceil(bar.getBoundingClientRect().height)}px`);
+    apply();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(apply);
+    observer?.observe(bar);
+    window.addEventListener('resize', apply);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('resize', apply);
+      root.style.removeProperty('--pw-topbar-height');
+    };
+  }, []);
+}
+
 /** Seção da área interna a que o endereço pertence (menu ativo e título do topo). */
-function sectionOf(pathname: string, org: string): 'inicio' | 'conta' | 'execucoes' | 'workspaces' | 'pessoas' | 'workers' | 'operador' | 'licencas' | 'pedidos' | null {
+function sectionOf(
+  pathname: string,
+  org: string,
+): 'inicio' | 'conta' | 'execucoes' | 'workspaces' | 'agendamentos' | 'catalogo' | 'demandas' | 'pessoas' | 'workers' | 'operador' | 'licencas' | 'pedidos' | null {
   if (pathname === orgPath.home(org)) return 'inicio';
   const rest = pathname.slice(orgPath.home(org).length);
   if (rest === '/execucoes' || rest.startsWith('/execucoes/') || rest.startsWith('/execucoes-remotas/') || rest.startsWith('/execucoes-locais/')) return 'execucoes';
   if (rest === '/workspaces' || rest.startsWith('/workspaces/') || rest.startsWith('/automacoes/') || rest.startsWith('/versoes/')) return 'workspaces';
+  if (rest === '/agendamentos' || rest.startsWith('/agendamentos/')) return 'agendamentos';
+  if (rest === '/catalogo' || rest.startsWith('/catalogo/')) return 'catalogo';
+  if (rest === '/demandas' || rest.startsWith('/demandas/')) return 'demandas';
   // PLATFORM-FLUXO-002: Membros, Convites, Clientes, Concessões e Auditoria de acessos ficam em "Pessoas e acessos"
   // (os endereços antigos redirecionam)
   if (
@@ -72,6 +105,10 @@ function titleFor(pathname: string, org: string): string {
   if (rest.startsWith('/execucoes-locais/')) return 'Execução local';
   if (rest.startsWith('/execucoes/')) return 'Execução';
   if (rest === '/execucoes') return 'Execuções';
+  if (rest === '/agendamentos' || rest.startsWith('/agendamentos/')) return 'Agendamentos';
+  if (rest === '/catalogo' || rest.startsWith('/catalogo/')) return 'Catálogo';
+  if (rest === '/demandas') return 'Demandas';
+  if (rest.startsWith('/demandas/')) return 'Demanda';
   if (rest.startsWith('/workspaces/')) return 'Ambiente de trabalho';
   if (rest === '/workspaces') return 'Ambientes de trabalho';
   if (rest.startsWith('/automacoes/')) return 'Automação';
@@ -108,7 +145,7 @@ export function InternalShell() {
     let alive = true;
     setOrgName(undefined);
     setOrgHandle(null);
-    myOrganizations()
+    recentOrganizations()
       .then((list) => {
         const found = list.organizations.find((o) => o.organizationId === org);
         if (alive) {
@@ -141,6 +178,24 @@ export function InternalShell() {
   const generation = useRef(0);
   const { workspaces, reloadWorkspaces, loadMoreWorkspaces, restartWorkspaces } = useVisibleWorkspaces(org, expired);
   const section = sectionOf(pathname, org);
+  const schedulesAvailable = me.schedulesAvailable === true;
+  // CATALOGO-SALDO-001 (E1): Catálogo e Demandas só com a chave ligada na Platform; "Demandas" só para quem pode solicitar em
+  // algum ambiente de trabalho (a API diz quais). Qualquer falha nessa leitura = o item não aparece (o endereço direto decide).
+  const catalogAvailable = me.catalogAvailable === true;
+  const [canRequestDemands, setCanRequestDemands] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    setCanRequestDemands(false);
+    if (!catalogAvailable) return;
+    listDemandWorkspaces(org)
+      .then((r) => {
+        if (alive) setCanRequestDemands(r.items.length > 0);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [org, catalogAvailable]);
   const membershipId = permissions.status === 'ready' ? permissions.data.membershipId : null;
   // registro de operações incertas: vínculo desta organização (outra pessoa ou organização não encontra o registro)
   // definido já na renderização (atribuição idempotente): os efeitos das páginas filhas rodam ANTES dos efeitos deste
@@ -157,8 +212,12 @@ export function InternalShell() {
       firstPath.current = false;
       return;
     }
-    document.getElementById(MAIN_ID)?.focus({ preventScroll: false });
+    // A2: a nova página abre do topo, logo abaixo do cabeçalho fixo (o aviso do bloqueio, quando houver, é o primeiro
+    // item); o foco não rola de novo, para não alinhar o conteúdo ao topo da janela, por trás do cabeçalho
+    window.scrollTo(0, 0);
+    document.getElementById(MAIN_ID)?.focus({ preventScroll: true });
   }, [pathname]);
+  useStickyHeaderOffset();
 
   const loadPermissions = useCallback(async () => {
     const gen = ++generation.current;
@@ -191,8 +250,30 @@ export function InternalShell() {
       items: [
         { id: 'workspaces', label: 'Ambientes de trabalho', href: orgPath.workspaces(org), icon: 'workspace', active: section === 'workspaces' },
         { id: 'execucoes', label: 'Execuções', href: orgPath.executions(org), icon: 'executions', active: section === 'execucoes' },
+        // AGENDAMENTO-001: só com a chave ligada na Platform (me.schedulesAvailable); cada rota decide o acesso
+        ...(schedulesAvailable
+          ? [{ id: 'agendamentos', label: 'Agendamentos', href: orgPath.schedules(org), icon: 'calendar' as const, active: section === 'agendamentos' }]
+          : []),
       ],
     },
+    // CATALOGO-SALDO-001 (E1): catálogo (catalog.read: todos os papéis) e demandas (demand.request em algum ambiente)
+    ...(catalogAvailable && permissions.status === 'ready' &&
+    (permissions.data.organization.permissions.includes('catalog.read') ||
+      permissions.data.allWorkspaces.permissions.includes('catalog.read') ||
+      permissions.data.hasWorkspaceAssignments)
+      ? [
+          {
+            id: 'servicos',
+            label: 'Serviços Nekkora',
+            items: [
+              { id: 'catalogo', label: 'Catálogo', href: orgPath.catalog(org), icon: 'box' as const, active: section === 'catalogo' },
+              ...(canRequestDemands
+                ? [{ id: 'demandas', label: 'Demandas', href: orgPath.demands(org), icon: 'message' as const, active: section === 'demandas' }]
+                : []),
+            ],
+          },
+        ]
+      : []),
     {
       id: 'execucao-local',
       label: 'Execução local',
@@ -310,6 +391,7 @@ export function InternalShell() {
             A navegação segue disponível; o acesso a cada tela continua sendo decidido pela API.
           </Alert>
         )}
+        <OrganizationHeldNotice className="pw-shell__alert" />
         <Outlet />
       </AppShell>
       </OperationScopeProvider>

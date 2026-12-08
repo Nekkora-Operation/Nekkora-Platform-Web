@@ -1,0 +1,15 @@
+/* CATALOGO-SALDO-001 (E1): Catálogo e Demandas */
+.pw-catalog__card {
+  height: 100%;
+}
+.pw-catalog__price {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.pw-catalog__list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+.pw-catalog__description {
+  white-space: pre-wrap;
+}

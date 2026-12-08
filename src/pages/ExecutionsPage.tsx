@@ -262,6 +262,8 @@ export function ExecutionsPage() {
             {e.automation.name}
           </RouteLink>
           <span className="pw-exec__muted">{KIND_LABEL[e.kind]}</span>
+          {/* AGENDAMENTO-001: a origem quando foi um agendamento (solicitada pelo agendador, não por um clique) */}
+          {e.schedule && <span className="pw-exec__muted">Agendamento · {e.schedule.name}</span>}
         </span>
       ),
     },

@@ -1,11 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useWorkspacePermissions } from '../../area/useWorkspacePermissions';
 import { PermissionsUnverified } from '../../area/PermissionsUnverified';
-import { LocalRunAuthorizations } from '../agents/LocalRunAuthorizations';
-import { RemoteMachines } from '../agents/RemoteMachines';
-import { Link as RouterLink, useParams } from 'react-router';
-import { Button, Card, DescriptionList, Heading, Link, LoadMore, Stack, StateView, Table, type TableColumn } from 'nekkora-lib';
+import { useParams } from 'react-router';
+import { Alert, Button, Card, DescriptionList, Dialog, Heading, LoadMore, Stack, StateView, Text } from 'nekkora-lib';
+import { useInternalArea } from '../../area/InternalShell';
 import { isApiError } from '../../api/http';
 import { getWorkspace, listAutomations } from '../../api/product';
 import type { Automation } from '../../api/v1';
@@ -13,7 +12,7 @@ import { orgPath } from '../../auth/organization';
 import { useSession } from '../../area/session';
 import { useCursorList } from '../../hooks/useCursorList';
 import { useResource } from '../../hooks/useResource';
-import { RouteLink, DateTimeText, errorOf, errorText, isMissing, isSubordinateGone, LoadErrorState, NotFoundState, PageHeader, ResourceStatusBadge, useBackState, useBackTarget, useExpiresOn } from './shared';
+import { RouteButton, RouteLink, DateTimeText, errorOf, errorText, isMissing, isSubordinateGone, LoadErrorState, NotFoundState, PageHeader, ResourceStatusBadge, useBackState, useBackTarget, useExpiresOn } from './shared';
 
 const PAGE = 25;
 
@@ -36,6 +35,11 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
     setOpenHandled(true);
     if (canManage) navigate(orgPath.newAutomation(org, workspaceId), { replace: true });
   }
+  // AMBIENTE-UI-001: o atalho para Licenças e automações só aparece para quem pode abrir essa área (org.manage, como no menu)
+  const { permissions: orgPermissions } = useInternalArea();
+  const canOpenLicenses = orgPermissions.status === 'ready' && orgPermissions.data.organization.permissions.includes('org.manage');
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const detailsButton = useRef<HTMLButtonElement>(null);
   const back = useBackTarget(orgPath.workspaces(org));
   const backState = useBackState();
   const [refresh, setRefresh] = useState(0);
@@ -62,35 +66,6 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
   }
 
   const w = workspace.data;
-  const columns: TableColumn<Automation>[] = [
-    {
-      key: 'nome',
-      header: 'Automação',
-      render: (a) => (
-        <RouteLink to={orgPath.automation(org, a.automationId)} state={backState}>
-          {a.name}
-        </RouteLink>
-      ),
-    },
-    { key: 'estado', header: 'Estado', render: (a) => <ResourceStatusBadge status={a.status} /> },
-    {
-      key: 'versao',
-      header: 'Última versão publicada',
-      render: (a) =>
-        a.latestPublishedVersion ? (
-          <span className="pw-prod__cell">
-            <span>versão {a.latestPublishedVersion.versionNumber}</span>
-            <span className="pw-prod__muted">
-              <DateTimeText iso={a.latestPublishedVersion.publishedAt} />
-            </span>
-          </span>
-        ) : (
-          <span className="pw-prod__muted">Nenhuma publicada</span>
-        ),
-    },
-    { key: 'atualizada', header: 'Atualizada em', render: (a) => <DateTimeText iso={a.updatedAt} /> },
-  ];
-
   return (
     <Stack gap={6}>
       <PageHeader
@@ -100,41 +75,39 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
         onRefresh={onRefresh}
         refreshing={workspace.refreshing}
         actions={
-          canManage && w.status === 'active' ? (
-            <Button size="sm" leftIcon="plus" onClick={() => navigate(orgPath.newAutomation(org, workspaceId))}>
-              Criar automação
+          <>
+            <Button ref={detailsButton} variant="secondary" size="sm" onClick={() => setDetailsOpen(true)}>
+              Detalhes
             </Button>
-          ) : undefined
+            {canManage && w.status === 'active' && (
+              <Button size="sm" leftIcon="plus" onClick={() => navigate(orgPath.newAutomation(org, workspaceId))}>
+                Criar automação
+              </Button>
+            )}
+          </>
         }
       />
-      {perms.status === 'unknown' && <PermissionsUnverified actions="Criar automação e a execução local" onRetry={perms.retry} />}
-      <Card variant="surface" padding="lg">
-        <Stack gap={4}>
-          <DescriptionList
-            items={[
-              { key: 'estado', term: 'Estado', description: <ResourceStatusBadge status={w.status} /> },
-              { key: 'cliente', term: 'Cliente', description: w.client?.name ?? 'Sem cliente' },
-              { key: 'descricao', term: 'Descrição', description: w.description, wide: true },
-              { key: 'criado', term: 'Criado em', description: <DateTimeText iso={w.createdAt} /> },
-              { key: 'atualizado', term: 'Atualizado em', description: <DateTimeText iso={w.updatedAt} /> },
-            ]}
-          />
-          <div className="pw-prod__links">
-            <Link as={RouterLink} to={`${orgPath.executions(org)}?aba=historico&workspace=${encodeURIComponent(w.workspaceId)}`} arrow>
-              Ver execuções deste ambiente de trabalho
-            </Link>
-          </div>
-        </Stack>
-      </Card>
-
-      <LocalRunAuthorizations workspaceId={w.workspaceId} canExecute={perms.status === 'ready' && perms.has('automation.execute')} />
-
-      {perms.status === 'ready' && perms.has('automation.execute') && <RemoteMachines workspaceId={w.workspaceId} />}
+      {/* AMBIENTE-UI-001 (ajuste): o aviso de ativação vem depois do cabeçalho e dos botões */}
+      <Alert tone="info" title="Ative suas automações para liberar a execução e o monitoramento.">
+        Quem administra a organização pode escolher as automações e as máquinas autorizadas em Administração › Licenças e automações.
+        {canOpenLicenses && (
+          <>
+            {' '}
+            <RouteLink to={orgPath.licenses(org)}>Abrir Licenças e automações</RouteLink>
+          </>
+        )}
+      </Alert>
+      {perms.status === 'unknown' && <PermissionsUnverified actions="Criar automação" onRetry={perms.retry} />}
 
       <section className="pw-prod__section" aria-labelledby="automacoes-titulo">
-        <Heading level={2} id="automacoes-titulo" className="pw-prod__section-title">
-          Automações
-        </Heading>
+        <div className="pw-prod__section-head">
+          <Heading level={2} id="automacoes-titulo" className="pw-prod__section-title">
+            Automações
+          </Heading>
+          <RouteButton to={`${orgPath.executions(org)}?aba=historico&workspace=${encodeURIComponent(w.workspaceId)}`} variant="secondary" size="sm">
+            Ver execuções deste ambiente
+          </RouteButton>
+        </div>
         {automations.status === 'loading' ? (
           <StateView status="loading" title="Carregando automações…" />
         ) : automations.status === 'error' ? (
@@ -143,8 +116,18 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
           <StateView status="neutral" title="Nenhuma automação neste ambiente de trabalho." />
         ) : (
           <>
-            <div className="pw-prod__scroll" role="region" aria-label="Automações do ambiente de trabalho" tabIndex={0}>
-              <Table columns={columns} data={automations.items} rowKey="automationId" size="sm" caption="Automações em ordem alfabética." />
+            <Text variant="body-sm" color="secondary" id="automacoes-ordem">
+              Automações em ordem alfabética.
+            </Text>
+            {/* AMBIENTE-UI-002: grade de cards (duas colunas; uma em tela estreita), na ordem em que a API devolve */}
+            <div className="pw-prod__cards-area">
+              <ul className="pw-prod__cards" aria-label="Automações do ambiente de trabalho" aria-describedby="automacoes-ordem">
+                {automations.items.map((a) => (
+                  <li key={a.automationId}>
+                    <AutomationCard automation={a} to={orgPath.automation(org, a.automationId)} backState={backState} />
+                  </li>
+                ))}
+              </ul>
             </div>
             <LoadMore
               hasMore={automations.hasMore}
@@ -159,6 +142,55 @@ function WorkspaceDetail({ workspaceId }: { workspaceId: string }) {
           </>
         )}
       </section>
+
+      <Dialog open={detailsOpen} title="Detalhes do ambiente" onClose={() => setDetailsOpen(false)} returnFocus={detailsButton}>
+        <DescriptionList
+          items={[
+            { key: 'estado', term: 'Estado', description: <ResourceStatusBadge status={w.status} /> },
+            { key: 'cliente', term: 'Cliente', description: w.client?.name ?? 'Sem cliente' },
+            { key: 'descricao', term: 'Descrição', description: w.description, wide: true },
+            { key: 'criado', term: 'Criado em', description: <DateTimeText iso={w.createdAt} /> },
+            { key: 'atualizado', term: 'Atualizado em', description: <DateTimeText iso={w.updatedAt} /> },
+          ]}
+        />
+      </Dialog>
     </Stack>
+  );
+}
+
+/**
+ * AMBIENTE-UI-002: card de uma automação do ambiente. Só os dados que a lista já traz (nenhuma leitura por card):
+ * nome (link para a página da automação), situação do cadastro, última versão publicada e última atualização. A situação
+ * é a do cadastro da automação (Ativo, Suspenso, Arquivado), não diz nada de licença nem de prontidão para executar.
+ */
+function AutomationCard({ automation: a, to, backState }: { automation: Automation; to: string; backState: unknown }) {
+  const v = a.latestPublishedVersion;
+  return (
+    // o card inteiro é clicável: o link do nome cobre o card (um só destino, um só ponto de foco no teclado)
+    <Card as="article" variant="surface" padding="md" interactive className="pw-prod__card" aria-labelledby={`automacao-${a.automationId}`}>
+      <div className="pw-prod__card-top">
+        <Heading level={3} id={`automacao-${a.automationId}`} className="pw-prod__card-title">
+          <RouteLink to={to} state={backState}>
+            {a.name}
+          </RouteLink>
+        </Heading>
+        <span className="pw-prod__card-status">
+          <span className="nk-visually-hidden">Situação da automação: </span>
+          <ResourceStatusBadge status={a.status} />
+        </span>
+      </div>
+      {v ? (
+        <Text variant="body-sm" className="pw-prod__card-body">
+          Versão {v.versionNumber} publicada em <DateTimeText iso={v.publishedAt} />
+        </Text>
+      ) : (
+        <Text variant="body-sm" color="secondary" className="pw-prod__card-body">
+          Nenhuma versão publicada
+        </Text>
+      )}
+      <Text variant="body-sm" color="secondary" className="pw-prod__card-foot">
+        Atualizada em <DateTimeText iso={a.updatedAt} />
+      </Text>
+    </Card>
   );
 }

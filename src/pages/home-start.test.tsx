@@ -4,6 +4,7 @@ import { MemoryRouter, useNavigate, type NavigateFunction } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { csrfStore } from '../api/csrf';
 import { sessionMemory } from '../app/notices';
+import { productLine } from '../app/product';
 import { channelOf, versionLine } from '../app/version';
 import { AppRoutes } from '../app/AppRoutes';
 import { location, user } from '../test/helpers';
@@ -156,6 +157,23 @@ describe('página inicial da organização: próximo passo', () => {
     expect(await screen.findByRole('heading', { name: 'Nova automação' })).toBeInTheDocument();
   });
 
+  it('A1: o próximo passo faz UMA leitura (lista da organização, um item), nunca uma por ambiente de trabalho', async () => {
+    const many = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333'].map((id, i) => ({
+      ...workspace(),
+      workspaceId: id,
+      name: `Ambiente ${i + 1}`,
+    }));
+    area({ perms: ['workspace.lifecycle', 'automation.manage', 'automation.read'], workspaces: many });
+    renderApp(`/o/${ORG}`);
+    expect(await screen.findByRole('heading', { name: 'Criar primeira automação' })).toBeInTheDocument();
+    expect(api.sent('GET', /\/workspaces\/[^/]+\/automations$/)).toHaveLength(0);
+    const org = api.sent('GET', `/api/v1/o/${ORG}/automations`);
+    // a do painel (ativas e suspensas, 12) e a do próximo passo (qualquer situação, 1); o StrictMode do teste pode montar
+    // o painel duas vezes (só em desenvolvimento; o build de produção monta uma)
+    expect([...new Set(org.map((c) => new URL(c.url, 'http://x').search))].sort()).toEqual(['?limit=1', '?status=active&status=suspended&limit=12']);
+    expect(org.filter((c) => c.url.endsWith('?limit=1'))).toHaveLength(1);
+  });
+
   it('automações que falharam ao carregar: diz que não carregou (não oferece criar a "primeira")', async () => {
     area({ perms: ['automation.manage'], workspaces: [workspace()] });
     api.on('GET', `/api/v1/o/${ORG}/workspaces/${WS}/automations`, 'listAutomations', { status: 503, body: { error: 'service_unavailable' } });
@@ -175,20 +193,32 @@ describe('página inicial da organização: próximo passo', () => {
     expect(screen.queryByText('Próximo passo')).toBeNull();
   });
 
-  it('Minha conta: e-mail, identificador da organização e a versão em execução', async () => {
+  it('Minha conta: e-mail, identificador da organização e aparência; sem "Sobre esta versão" (MINHA-CONTA-UI-001)', async () => {
     area();
     renderApp(`/o/${ORG}/conta`);
-    expect(await screen.findByRole('heading', { name: 'Minha conta', level: 1 })).toBeInTheDocument();
-    expect(screen.getByText('ana@empresa.com')).toBeInTheDocument();
-    expect(screen.getByText(ORG)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Sobre esta versão' })).toBeInTheDocument();
-    expect(screen.getByText('Nekkora-lib')).toBeInTheDocument();
+    const h1 = await screen.findByRole('heading', { name: 'Minha conta', level: 1 });
+    const main = h1.closest('main') ?? document.body;
+    expect(within(main).getByText('ana@empresa.com')).toBeInTheDocument();
+    expect(within(main).getByText(ORG)).toBeInTheDocument();
+    expect(within(main).getByRole('link', { name: 'Segurança da conta (senha e autenticação)' })).toBeInTheDocument();
+    expect(within(main).getByRole('heading', { name: 'Aparência' })).toBeInTheDocument();
+    // a seção saiu inteira: título, diagnóstico (commit, linha, API, lib) e o aviso de versão candidata
+    expect(screen.queryByRole('heading', { name: 'Sobre esta versão' })).toBeNull();
+    for (const t of ['Platform Web', 'Platform API', 'Nekkora-lib', 'Linha', 'Esta é uma versão candidata: ainda não foi integrada à main.'])
+      expect(within(main).queryByText(t)).toBeNull();
+    // a versão do produto continua no rodapé do menu lateral
+    expect(screen.getByText(productLine())).toBeInTheDocument();
   });
 });
 
 describe('Início da organização como painel (PLATFORM-INICIO-001)', () => {
   const ready = () => area({ perms: ['automation.read'], workspaces: [workspace()] });
-  const withAutomations = () => api.on('GET', `/api/v1/o/${ORG}/workspaces/${WS}/automations`, 'listAutomations', { status: 200, body: { items: [automation], nextCursor: null } });
+  // A1: o próximo passo lê a lista da organização com um item (qualquer situação); o painel, a sua página de 12
+  const withAutomations = () =>
+    api.on('GET', `/api/v1/o/${ORG}/automations`, 'listOrganizationAutomations', (c) => ({
+      status: 200,
+      body: { items: new URL(c.url, 'http://x').searchParams.get('limit') === '1' ? [card()] : [], nextCursor: null },
+    }));
   const metric = (label: string) => screen.getByRole('heading', { level: 3, name: label }).parentElement!.querySelector('.pw-dash__metric-value')!.textContent;
 
   it('cabeçalho: organização, título e período (padrão: últimos 30 dias), com o intervalo consultado e o fuso', async () => {

@@ -4,7 +4,7 @@
  */
 import { readJson } from './validate';
 import { queryString } from './query';
-import type { Automation, AutomationVersion, Execution, ExecutionDetail, ExecutionEvent, ExecutionSummary, OrganizationAutomation, Page, Query, Workspace } from './v1';
+import type { Automation, AutomationExecutionSummary, AutomationVersion, Execution, ExecutionDetail, ExecutionEvent, ExecutionSummary, OrganizationAutomation, Page, Query, Workspace } from './v1';
 
 const base = (org: string) => `/api/v1/o/${encodeURIComponent(org)}`;
 const id = (v: string) => encodeURIComponent(v);
@@ -22,6 +22,15 @@ export type OrganizationAutomationQuery = Query<'listOrganizationAutomations'>;
  */
 export async function getExecutionSummary(org: string, q: ExecutionSummaryQuery): Promise<ExecutionSummary> {
   return readJson<ExecutionSummary>('getExecutionSummary', `${base(org)}/execution-summary${queryString(q)}`);
+}
+
+/**
+ * AUTOMACAO-UI-001: resumo das execuções de UMA automação — [from, to) por situação (sucesso confirmado separado de
+ * "terminou sem erro sinalizado"), o que está em andamento agora (sem período) e a mais recente de todo o histórico. A API
+ * agrega no banco; 404 sem leitura da automação.
+ */
+export async function getAutomationExecutionSummary(org: string, automationId: string, q: { from: string; to: string }): Promise<AutomationExecutionSummary> {
+  return readJson<AutomationExecutionSummary>('getAutomationExecutionSummary', `${base(org)}/automations/${id(automationId)}/execution-summary${queryString(q)}`);
 }
 
 /** Início: automações dos workspaces visíveis da organização, por nome, com o workspace e a última execução. */

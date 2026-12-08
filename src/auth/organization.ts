@@ -27,7 +27,7 @@ export const orgPath = {
   resendVerification: (org: string) => `/o/${org}/resend-verification`,
   verifyEmail: (org: string) => `/o/${org}/verify-email`,
   home: (org: string) => `/o/${org}`,
-  /** Minha conta (dados da conta nesta organização e a versão em execução). */
+  /** Minha conta (dados da conta nesta organização e a aparência). */
   account: (org: string) => `/o/${org}/conta`,
   /** Reentrada pela identidade (troca por gesto explícito). */
   entry: (org: string) => `/o/${org}/entrar`,
@@ -36,6 +36,14 @@ export const orgPath = {
   /** F5: leituras de detalhe (os identificadores vão codificados no caminho). */
   execution: (org: string, id: string) => `/o/${org}/execucoes/${encodeURIComponent(id)}`,
   workspaces: (org: string) => `/o/${org}/workspaces`,
+  /** AGENDAMENTO-001: a página Agendamentos e os agendamentos de uma automação. */
+  schedules: (org: string) => `/o/${org}/agendamentos`,
+  automationSchedules: (org: string, automationId: string) => `/o/${org}/agendamentos/${encodeURIComponent(automationId)}`,
+  /** CATALOGO-SALDO-001 (E1): Catálogo (ofertas) e Demandas (solicitações de orçamento). */
+  catalog: (org: string) => `/o/${org}/catalogo`,
+  catalogOffer: (org: string, offerId: string) => `/o/${org}/catalogo/${encodeURIComponent(offerId)}`,
+  demands: (org: string) => `/o/${org}/demandas`,
+  demand: (org: string, demandId: string) => `/o/${org}/demandas/${encodeURIComponent(demandId)}`,
   workspace: (org: string, id: string) => `/o/${org}/workspaces/${encodeURIComponent(id)}`,
   automation: (org: string, id: string) => `/o/${org}/automacoes/${encodeURIComponent(id)}`,
   /** T04: criar automação (só o nome, ou com a primeira versão e o ZIP). */

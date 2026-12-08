@@ -159,7 +159,9 @@ describe('publicação compreensível (T05)', () => {
     for (const p of publishes()) expect(p.body).toEqual({ expectedArtifactSha256: SHA, expectedPackageFingerprint: FP });
     // publicar não é executar: nenhum outro ato enviado
     expect(api.sent('POST', /run-requests|local-run-authorizations|executions/)).toEqual([]);
-    expect(await screen.findByText('Publicada (imutável)')).toBeInTheDocument();
+    // VERSAO-UI-001: o estado fica em "Detalhes da versão"
+    fireEvent.click(screen.getByRole('button', { name: 'Detalhes' }));
+    expect(within(await screen.findByRole('dialog', { name: 'Detalhes da versão' })).getByText('Publicada (imutável)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Publicar versão' })).toBeNull();
   });
 
@@ -212,6 +214,7 @@ describe('publicação compreensível (T05)', () => {
       stepUpDone() ? { status: 409, body: { error: 'conflict' } } : needsStepUp,
     );
     const dialog = await openDialog();
+    const reads = api.sent('GET', `/api/v1/o/${ORG}/automation-versions/${VERSION}`).length;
     current = version({ sha: 'd'.repeat(64) }); // outra aba trocou o pacote
     await confirmPublish(dialog);
     expect(await within(dialog).findByText(/o pacote mudou depois da sua conferência/)).toBeInTheDocument();
@@ -219,8 +222,73 @@ describe('publicação compreensível (T05)', () => {
     for (const p of publishes()) expect(p.body).toEqual({ expectedArtifactSha256: SHA, expectedPackageFingerprint: FP }); // o par conferido, não o novo
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(await screen.findByText('d'.repeat(64))).toBeInTheDocument(); // a versão foi relida
-    expect(screen.getByText('Rascunho')).toBeInTheDocument();
+    // a versão foi relida (VERSAO-UI-001: o SHA-256 não aparece mais na página) e continua rascunho
+    await waitFor(() => expect(api.sent('GET', `/api/v1/o/${ORG}/automation-versions/${VERSION}`).length).toBeGreaterThan(reads));
+    expect(screen.queryByText('d'.repeat(64))).toBeNull();
+    expect(screen.queryByText('Versão publicada: não muda mais.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Publicar versão' })).toBeInTheDocument();
+  });
+
+  it('A1, 429: diz quando tentar de novo (Retry-After), mantém a conferência, segura o botão e não reenvia sozinho', async () => {
+    let current = version();
+    let limited = true;
+    api.on('GET', `/api/v1/o/${ORG}/automation-versions/${VERSION}`, 'getAutomationVersion', () => ({ status: 200, body: current }));
+    api.on('POST', `/api/v1/o/${ORG}/auth/mfa/step-up`, 'mfaStepUp', { status: 204 });
+    api.on('POST', `/api/v1/o/${ORG}/automation-versions/${VERSION}/publish`, 'publishAutomationVersion', () => {
+      if (!stepUpDone()) return needsStepUp;
+      if (limited) {
+        limited = false;
+        return { status: 429, body: { error: 'rate_limited' }, headers: { 'Retry-After': '2' } };
+      }
+      current = version({ status: 'PUBLISHED' });
+      return { status: 200, body: current };
+    });
+    const dialog = await openDialog();
+    await confirmPublish(dialog);
+    expect(await within(dialog).findByText(/Muitas tentativas em pouco tempo\. Nada foi feito\. Você poderá tentar de novo em 2 segundos/)).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('Formato Studio · 2.0 KiB · 10 arquivos'); // a conferência continua
+    expect(within(dialog).getByRole('button', { name: /^Tentar de novo em \d s$/ })).toBeDisabled();
+    const before = publishes().length;
+    const back = await within(dialog).findByRole('button', { name: 'Publicar' }, { timeout: 5_000 });
+    expect(publishes()).toHaveLength(before); // nada reenviado sozinho
+    await waitFor(() => expect(back).toBeEnabled());
+    fireEvent.click(back);
+    expect(await screen.findByText('Versão publicada: não muda mais.')).toBeInTheDocument();
+    expect(publishes()).toHaveLength(before + 1);
+  });
+
+  it('A1, resultado incerto: lê a versão antes de oferecer nova tentativa; publicada com o pacote conferido = concluída', async () => {
+    let current = version();
+    api.on('GET', `/api/v1/o/${ORG}/automation-versions/${VERSION}`, 'getAutomationVersion', () => ({ status: 200, body: current }));
+    api.on('POST', `/api/v1/o/${ORG}/auth/mfa/step-up`, 'mfaStepUp', { status: 204 });
+    api.on('POST', `/api/v1/o/${ORG}/automation-versions/${VERSION}/publish`, 'publishAutomationVersion', () => {
+      if (!stepUpDone()) return needsStepUp;
+      current = version({ status: 'PUBLISHED' }); // a Platform publicou; a resposta se perdeu
+      return 'network';
+    });
+    const dialog = await openDialog();
+    await confirmPublish(dialog);
+    // a conferência achou a versão publicada com o pacote conferido: o diálogo fecha e a página mostra a versão publicada
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(await screen.findByText('Versão publicada: não muda mais.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Publicar versão' })).toBeNull();
+    expect(publishes().filter((p) => p.body).length).toBeLessThanOrEqual(2); // a recusa step_up_required e o envio incerto
+  });
+
+  it('A1, resultado incerto com OUTRO pacote publicado: não dá como concluída; informa e a pessoa decide', async () => {
+    let current = version();
+    api.on('GET', `/api/v1/o/${ORG}/automation-versions/${VERSION}`, 'getAutomationVersion', () => ({ status: 200, body: current }));
+    api.on('POST', `/api/v1/o/${ORG}/auth/mfa/step-up`, 'mfaStepUp', { status: 204 });
+    api.on('POST', `/api/v1/o/${ORG}/automation-versions/${VERSION}/publish`, 'publishAutomationVersion', () => {
+      if (!stepUpDone()) return needsStepUp;
+      current = version({ status: 'PUBLISHED', sha: 'f'.repeat(64) });
+      return { gateway: 502 };
+    });
+    const dialog = await openDialog();
+    await confirmPublish(dialog);
+    expect(await within(dialog).findByText(/Conferido agora: a Platform não mostra este ato em vigor/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Publicar' })).toBeDisabled();
+    expect(screen.queryByText(/Conferido na Platform: a versão está publicada/)).toBeNull();
   });
 
   it('cancelar não envia nada e mantém o rascunho', async () => {
@@ -230,7 +298,7 @@ describe('publicação compreensível (T05)', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(stepUps()).toEqual([]);
     expect(publishes()).toEqual([]);
-    expect(screen.getByText('Rascunho')).toBeInTheDocument();
+    expect(screen.queryByText('Versão publicada: não muda mais.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Publicar versão' })).toBeEnabled();
   });
 
@@ -258,7 +326,7 @@ describe('Baixar pacote da versão publicada (AGENT-CLIENT-PACOTES-001, T03)', (
   const abrir = async (status: 'DRAFT' | 'PUBLISHED') => {
     api.on('GET', `/api/v1/o/${ORG}/automation-versions/${VERSION}`, 'getAutomationVersion', { status: 200, body: version({ status, external: true }) });
     renderApp(`/o/${ORG}/versoes/${VERSION}`);
-    await screen.findByText('SHA-256 dos bytes do ZIP');
+    await screen.findByRole('heading', { name: 'Python e dependências', level: 2 });
   };
 
   it('versão publicada, com automation.manage: o botão aparece e diz que baixar não executa', async () => {
@@ -285,7 +353,8 @@ describe('Baixar pacote da versão publicada (AGENT-CLIENT-PACOTES-001, T03)', (
       },
     });
     await abrir('PUBLISHED');
-    await screen.findByText('Publicada (imutável)');
+    await screen.findByText('Versão publicada: não muda mais.');
+    await screen.findByRole('heading', { name: 'Autorizações de execução local' });
     expect(screen.queryByRole('button', { name: 'Baixar pacote' })).toBeNull();
   });
 });

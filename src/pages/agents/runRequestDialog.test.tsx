@@ -9,7 +9,7 @@ import { RouteApi } from '../../test/routeApi';
 
 /**
  * "Executar" nas autorizações de execução local (pedido de execução, 030) quando a máquina do Worker é um Nekkora Agent
- * Client. O Client declara outras capacidades (execução remota) e nunca lê este pedido: a tela diz isso e aponta o fluxo
+ * Client. Desde a AMBIENTE-UI-001 as autorizações não aparecem na página do ambiente: o "Executar" é o da página da versão. O Client declara outras capacidades (execução remota) e nunca lê este pedido: a tela diz isso e aponta o fluxo
  * certo, em vez de "Nenhum Agent ativo neste Worker". Respostas por rota conferidas contra o contrato.
  */
 const ORG = '0a6e1f9c-3b2d-4c5e-8f71-2a9b3c4d5e6f';
@@ -94,8 +94,30 @@ beforeEach(() => {
     status: 200,
     body: { workspaceId: WS, name: 'Financeiro', description: null, status: 'active', client: null, createdAt: T, updatedAt: T },
   });
+  api.on('GET', `/api/v1/o/${ORG}/automations/${AUTO}`, 'getAutomation', {
+    status: 200,
+    body: { automationId: AUTO, workspaceId: WS, name: 'Relatório de pedidos', description: null, status: 'active', latestPublishedVersion: null, createdAt: T, updatedAt: T },
+  });
+  api.on('GET', `/api/v1/o/${ORG}/automation-versions/${VER}`, 'getAutomationVersion', {
+    status: 200,
+    body: {
+      automationVersionId: VER,
+      automationId: AUTO,
+      workspaceId: WS,
+      versionNumber: 1,
+      status: 'PUBLISHED',
+      runtime: 'python3.12',
+      entrypoint: 'main.py',
+      arguments: [],
+      artifactReference: null,
+      artifact: null,
+      agentPackage: { fingerprintRule: 'nekkora-agent/external-python-fingerprint/1', fingerprint: 'a'.repeat(64) },
+      createdAt: T,
+      publishedAt: T,
+      publishedByMembershipId: MEMBER,
+    },
+  });
   api.on('GET', new RegExp(`/api/v1/o/${ORG}/workspaces/${WS}/automations`), 'listAutomations', { status: 200, body: { items: [], nextCursor: null } });
-  api.on('GET', `/api/v1/o/${ORG}/workspaces/${WS}/remote-machines`, 'listRemoteMachines', { status: 200, body: { items: [] } });
   api.on('GET', `/api/v1/o/${ORG}/workspaces/${WS}/local-run-authorizations`, 'listLocalRunAuthorizations', {
     status: 200,
     body: {
@@ -122,8 +144,7 @@ afterEach(() => vi.unstubAllGlobals());
 const dialog = () => screen.getByRole('alertdialog');
 
 async function openExecutar() {
-  renderApp(`/o/${ORG}/workspaces/${WS}`);
-  await screen.findByRole('heading', { name: 'Financeiro', level: 1 });
+  renderApp(`/o/${ORG}/versoes/${VER}`);
   await waitFor(() => expect(api.sent('GET', AGENTS).length).toBeGreaterThan(0));
   fireEvent.click(await screen.findByRole('button', { name: 'Executar na máquina Worker financeiro' }));
   await screen.findByRole('alertdialog');

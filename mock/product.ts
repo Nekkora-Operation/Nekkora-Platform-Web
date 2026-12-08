@@ -478,6 +478,8 @@ export class ProductData {
     /^\/executions$/, /^\/executions\/[^/]+$/, /^\/executions\/[^/]+\/events$/,
     // PLATFORM-INICIO-001: resumo do período e automações da organização
     /^\/execution-summary$/, /^\/automations$/,
+    // AUTOMACAO-UI-001: resumo de uma automação (no simulador, só as execuções da Platform)
+    /^\/automations\/[^/]+\/execution-summary$/,
     // PLATFORM-FLUXO-002: acompanhamento unificado (no simulador só há execuções da Platform, sem máquina)
     /^\/activity$/, /^\/activity\/machines$/,
   ];
@@ -620,6 +622,38 @@ export class ProductData {
       const id = parseUuid(seg[1]);
       const mm = internal();
       return this.automationJson(this.requireAutomation(mm, id));
+    }
+
+    // AUTOMACAO-UI-001: as mesmas regras da API (ExecutionSummaryReads.automationSummary) sobre as execuções da Platform
+    if (seg[0] === 'automations' && seg.length === 3 && seg[2] === 'execution-summary') {
+      const automationId = parseUuid(seg[1]);
+      const from = parseInstant(q.get('from'));
+      const to = parseInstant(q.get('to'));
+      if (from === null || to === null || to <= from || to - from > MAX_PERIOD_MS) throw new BadRequest('periodo');
+      const mm = internal();
+      const a = this.requireAutomation(mm, automationId);
+      const snake = { succeeded: 'succeeded', failed: 'failed', inProgress: 'in_progress', cancelled: 'cancelled', notStarted: 'not_started' } as const;
+      const period = { succeeded: 0, noErrorSignaled: 0, failed: 0, unconfirmed: 0, cancelled: 0, notStarted: 0, inProgress: 0 };
+      const now = { total: 0, running: 0, waiting: 0 };
+      const mine = [...this.executions.values()].filter((e) => e.automationId === a.automationId);
+      for (const e of mine) {
+        const o = outcomeOf(e);
+        if (e.createdAt >= from && e.createdAt < to) period[o]++;
+        if (o === 'inProgress') {
+          now.total++;
+          if (e.status === 'running') now.running++;
+          else now.waiting++;
+        }
+      }
+      const last = mine.sort((x, y) => y.createdAt - x.createdAt || cmp(y.executionId, x.executionId))[0];
+      return {
+        automationId: a.automationId, from: iso(from), to: iso(to),
+        period: { total: Object.values(period).reduce((n, v) => n + v, 0), ...period },
+        inProgressNow: now,
+        lastExecution: last
+          ? { kind: 'platform', id: last.executionId, outcome: snake[outcomeOf(last)], attention: false, requestedAt: iso(last.createdAt), automationVersionId: last.versionId, versionNumber: last.versionNumber }
+          : null,
+      };
     }
 
     if (seg[0] === 'automations' && seg.length === 3) {

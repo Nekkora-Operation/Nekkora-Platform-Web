@@ -3,7 +3,6 @@ import { Alert, Badge, Button, Card, Container, DescriptionList, Heading, Link, 
 import { readNavState } from '../app/notices';
 import { identityPath } from '../auth/flow';
 import { shortOrganizationId } from '../auth/organization';
-import { VersionDetails } from '../components/VersionInfo';
 import { AppearanceSection } from '../components/AppearanceSection';
 import { ActivationNotice, NextStep } from './HomeNextStep';
 import { Dashboard } from './home/Dashboard';
@@ -143,7 +142,8 @@ export function InternalHome() {
 
 /**
  * Minha conta (dentro da organização): os dados da conta, que saíram da página inicial, a organização com o
- * identificador técnico (útil para suporte) e a versão em execução.
+ * identificador técnico (útil para suporte) e a aparência. MINHA-CONTA-UI-001: sem "Sobre esta versão"; a versão do
+ * produto continua no rodapé do menu lateral.
  */
 export function OrgAccountPage() {
   const { org, me } = useSession();
@@ -171,14 +171,6 @@ export function OrgAccountPage() {
         </Stack>
       </Card>
       <AppearanceSection />
-      <Card variant="surface" padding="lg">
-        <Stack gap={4}>
-          <Text as="h2" variant="h4">
-            Sobre esta versão
-          </Text>
-          <VersionDetails />
-        </Stack>
-      </Card>
     </Stack>
   );
 }

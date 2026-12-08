@@ -36,6 +36,12 @@ import { ExecutionDetailPage } from "../pages/product/ExecutionDetailPage";
 import { WorkspaceDetailPage } from "../pages/product/WorkspaceDetailPage";
 import { WorkspacesPage } from "../pages/product/WorkspacesPage";
 import { VersionPage } from "../pages/product/VersionPage";
+import { AutomationSchedulesPage } from "../pages/schedules/AutomationSchedulesPage";
+import { SchedulesPage } from "../pages/schedules/SchedulesPage";
+import { CatalogPage } from "../pages/catalog/CatalogPage";
+import { OfferPage } from "../pages/catalog/OfferPage";
+import { DemandsPage } from "../pages/catalog/DemandsPage";
+import { DemandPage } from "../pages/catalog/DemandPage";
 import { NewAutomationPage } from "../pages/product/NewAutomationPage";
 import { WorkersPage } from "../pages/agents/WorkersPage";
 import { AgentRunPage } from "../pages/agents/supervision";
@@ -234,6 +240,14 @@ export function AppRoutes() {
               element={<NewVersionPage />}
             />
             <Route path="versoes/:versionId" element={<VersionPage />} />
+            {/* AGENDAMENTO-001: Agendamentos (a API responde 404 com a chave desligada) */}
+            <Route path="agendamentos" element={<SchedulesPage />} />
+            <Route path="agendamentos/:automationId" element={<AutomationSchedulesPage />} />
+            {/* CATALOGO-SALDO-001 (E1): Catálogo e Demandas (a API responde 404 com a chave desligada) */}
+            <Route path="catalogo" element={<CatalogPage />} />
+            <Route path="catalogo/:offerId" element={<OfferPage />} />
+            <Route path="demandas" element={<DemandsPage />} />
+            <Route path="demandas/:demandId" element={<DemandPage />} />
             {/* M4: execução local e supervisão */}
             {/* PLATFORM-AGENT-V2-002, T07: Workers é a entrada única; o endereço antigo de Agents continua levando até lá */}
             <Route path="agents" element={<AgentsToWorkers />} />

@@ -4,10 +4,18 @@ O rodapé do menu e "Sobre esta versão" mostram a versão **do produto**, lida 
 repositório. É a única fonte: não é a versão do pacote do frontend (`package.json`), nem a da Nekkora-lib, nem a da API,
 nem um commit.
 
-## Valor atual: 2.1
+## Valor atual: 2.3 (candidata)
 
-`product.json` traz `2.1` porque **2.1 é a última release da Nekkora Platform publicada com esse nome**
-(NEKKORA-RELEASE-2.1, em produção desde 12/11/2026).
+`product.json` traz `2.3`, o nome da release **preparada** pela missão PUBLICACAO-003 (dezembro de 2026). A 2.3 sai na
+promoção `dev → main` que leva esta mudança. Até ela ser publicada, a produção continua na **2.2**.
+
+| Release | Web (merge na `main`) | API (merge na `main`) | Banco | Publicada |
+|---|---|---|---|---|
+| 2.3 (candidata) | promoção da PUBLICACAO-003 | promoção da PUBLICACAO-003 | 073–081 e 086–088 | pendente |
+| 2.2 | PR #87, `a7681fb1afc861c679b43221b976c009c7c460fc` | PR #118, `f08de06629a745f44faa51f0e944dd685366644c` | 036–072 | 22/11/2026 (manifesto `MANIFESTO-2.2.md`) |
+| 2.1 | PR #41, `95f7ee3ad608cfc8fc82d7ded0e81fc181917f17` | PR #57, `50d673680873f0d9cc44adbc9f7bf51e5b4a728c` | 031–035 | 12/11/2026 |
+
+Abaixo, a referência original da 2.1, mantida como histórico.
 
 | Referência | Onde conferir |
 |---|---|
