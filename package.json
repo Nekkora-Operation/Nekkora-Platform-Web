@@ -28,7 +28,7 @@
     "nekkora-lib": "file:.deps/pack/nekkora-lib-0.2.0.tgz",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-router": "^7.9.0"
+    "react-router": "^7.18.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",
@@ -45,7 +45,7 @@
     "axe-core": "^4.13.0",
     "jsdom": "^30.1.1",
     "typescript": "^7.0.2",
-    "vite": "^8.3.1",
-    "vitest": "^5.0.2"
+    "vite": "^8.3.8",
+    "vitest": "^5.0.5"
   }
 }
