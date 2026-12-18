@@ -593,6 +593,8 @@ describe('Versão: execução remota (T02)', () => {
     // a máquina com ocupação incerta: o motivo próprio, e o que a faz voltar - que NÃO é só voltar a se comunicar
     expect(within(s).getByText(MISSING.MACHINE_UNCONFIRMED)).toBeInTheDocument();
     expect(within(s).getByText(/confirmar que o processo parou\. Voltar a se comunicar, sozinho, não basta\./)).toBeInTheDocument();
+    // AGENT-CLIENT-001: e diz o que a pessoa pode fazer nesse computador (o mesmo que o aplicativo diz)
+    expect(within(s).getByText(/Sair da conta do Windows nesse computador, ou reiniciá-lo, e abrir o aplicativo de novo encerra essa dúvida\./)).toBeInTheDocument();
     // a repetição está bloqueada, qualquer que tenha sido a causa: não há botão de executar novamente, e a tela diz por quê
     expect(within(s).getByText(RETRY_BLOCKED_TEXT)).toBeInTheDocument();
     expect(RETRY_BLOCKED_TEXT).toMatch(/Revogar a máquina ou esperar não libera\./);

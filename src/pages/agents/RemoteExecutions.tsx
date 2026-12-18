@@ -155,7 +155,7 @@ export const PROCESSES_TEXT = {
   ACTIVE:
     'Finalizando — processos da automação ainda ativos: o processo principal desta tentativa terminou, mas a máquina informou que ainda há processos da automação em execução nela. Ela continua ocupada até eles terminarem.',
   UNCERTAIN:
-    'Ocupação incerta: a máquina informou que não consegue confirmar se restou algum processo desta tentativa em execução nela. Ela continua indisponível até confirmar; o tempo, um novo contato e a declaração de reconciliação não a liberam.',
+    'Ocupação incerta: a máquina informou que não consegue confirmar se restou algum processo desta tentativa em execução nela. Ela continua indisponível até confirmar; o tempo, um novo contato e a declaração de reconciliação não a liberam. Sair da conta do Windows nesse computador, ou reiniciá-lo, e abrir o aplicativo de novo encerra essa dúvida.',
 } as const;
 export const RETRY_BLOCKED_PROCESSES_TEXT =
   'Executar novamente está bloqueado: o processo principal da última tentativa terminou, mas ainda não há confirmação de que os demais processos da automação terminaram naquele computador. A liberação vem quando a própria máquina confirmar, ou por declaração de quem administra a organização depois de verificar a máquina. Esperar não libera.';
@@ -442,7 +442,7 @@ export function RemoteExecutions({
     if (m === 'PACKAGE_NOT_REGISTERED') return 'Não há ação nesta máquina: publique uma nova versão da automação com o pacote.';
     if (m === 'MACHINE_PAUSED') return 'Os novos trabalhos voltam a ser recebidos no próprio computador, em "Execução remota".';
     if (m === 'MACHINE_UNCONFIRMED')
-      return 'Volta a poder receber quando o aplicativo desse computador confirmar que o processo parou. Voltar a se comunicar, sozinho, não basta.';
+      return 'Volta a poder receber quando o aplicativo desse computador confirmar que o processo parou. Voltar a se comunicar, sozinho, não basta. Sair da conta do Windows nesse computador, ou reiniciá-lo, e abrir o aplicativo de novo encerra essa dúvida.';
     if (m === 'MACHINE_FINISHING') return 'Volta a poder receber quando esses processos terminarem nesse computador.';
     if (m === 'MACHINE_OCCUPIED') return 'Volta a poder receber quando o aplicativo desse computador informar que está livre.';
     if (m === 'MACHINE_DISK_PRESSURE') return 'Libere espaço no disco desse computador; nada do que está guardado nele é apagado automaticamente.';
