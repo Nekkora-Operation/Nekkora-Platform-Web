@@ -151,11 +151,18 @@ export function processesPending(x: RemoteExecution | null): boolean {
  * automação ativo: o desfecho e o código de saída ficam registrados, e a ocupação, a repetição e a limpeza esperam.
  */
 export const FINISHING_LABEL = 'Finalizando — processos da automação ainda ativos';
+/**
+ * AGENT-CLIENT-001: orientação da ocupação incerta, a mesma do aplicativo ("este computador" lá; aqui "esse", porque quem lê a
+ * Platform pode estar em outro computador). Sair da conta ou reiniciar PODE permitir uma nova confirmação: a máquina só volta com
+ * a confirmação dela, e não há liberação manual. A recuperação por saída da conta ou reinício ainda não foi homologada.
+ */
+export const UNCERTAIN_RECOVERY_TEXT =
+  'Sair da conta do Windows ou reiniciar esse computador e abrir o aplicativo novamente pode permitir uma nova confirmação. Se a situação persistir, entre em contato com o suporte.';
+export const UNCERTAIN_GUIDANCE_TEXT = `Não foi possível confirmar que a execução terminou. A máquina permanece indisponível para novas execuções. ${UNCERTAIN_RECOVERY_TEXT}`;
 export const PROCESSES_TEXT = {
   ACTIVE:
     'Finalizando — processos da automação ainda ativos: o processo principal desta tentativa terminou, mas a máquina informou que ainda há processos da automação em execução nela. Ela continua ocupada até eles terminarem.',
-  UNCERTAIN:
-    'Ocupação incerta: a máquina informou que não consegue confirmar se restou algum processo desta tentativa em execução nela. Ela continua indisponível até confirmar; o tempo, um novo contato e a declaração de reconciliação não a liberam. Sair da conta do Windows nesse computador, ou reiniciá-lo, e abrir o aplicativo de novo encerra essa dúvida.',
+  UNCERTAIN: `Ocupação incerta: ${UNCERTAIN_GUIDANCE_TEXT} O tempo, um novo contato e a declaração de reconciliação não liberam a máquina.`,
 } as const;
 export const RETRY_BLOCKED_PROCESSES_TEXT =
   'Executar novamente está bloqueado: o processo principal da última tentativa terminou, mas ainda não há confirmação de que os demais processos da automação terminaram naquele computador. A liberação vem quando a própria máquina confirmar, ou por declaração de quem administra a organização depois de verificar a máquina. Esperar não libera.';
@@ -442,7 +449,7 @@ export function RemoteExecutions({
     if (m === 'PACKAGE_NOT_REGISTERED') return 'Não há ação nesta máquina: publique uma nova versão da automação com o pacote.';
     if (m === 'MACHINE_PAUSED') return 'Os novos trabalhos voltam a ser recebidos no próprio computador, em "Execução remota".';
     if (m === 'MACHINE_UNCONFIRMED')
-      return 'Volta a poder receber quando o aplicativo desse computador confirmar que o processo parou. Voltar a se comunicar, sozinho, não basta. Sair da conta do Windows nesse computador, ou reiniciá-lo, e abrir o aplicativo de novo encerra essa dúvida.';
+      return `Volta a poder receber quando o aplicativo desse computador confirmar que o processo parou. Voltar a se comunicar, sozinho, não basta. ${UNCERTAIN_RECOVERY_TEXT}`;
     if (m === 'MACHINE_FINISHING') return 'Volta a poder receber quando esses processos terminarem nesse computador.';
     if (m === 'MACHINE_OCCUPIED') return 'Volta a poder receber quando o aplicativo desse computador informar que está livre.';
     if (m === 'MACHINE_DISK_PRESSURE') return 'Libere espaço no disco desse computador; nada do que está guardado nele é apagado automaticamente.';
