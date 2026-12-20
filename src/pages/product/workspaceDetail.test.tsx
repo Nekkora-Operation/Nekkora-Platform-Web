@@ -97,6 +97,9 @@ const before = (a: Element, b: Element) => (a.compareDocumentPosition(b) & Node.
 describe('AMBIENTE-UI-001: disposição da página do ambiente de trabalho', () => {
   it('ordem aprovada: voltar, cabeçalho com Detalhes/Criar automação/Atualizar, aviso de ativação, Automações com as execuções, lista', async () => {
     await open();
+    // "Criar automação" só aparece depois das permissões efetivas (me/permissions e, em seguida, as por ambiente), que podem
+    // chegar depois da lista: espera o botão, sem tempo fixo nem prazo maior.
+    await screen.findByRole('button', { name: 'Criar automação' });
     const back = screen.getByRole('link', { name: 'Voltar para ambientes de trabalho' });
     const notice = screen.getByText('Ative suas automações para liberar a execução e o monitoramento.');
     const title = screen.getByRole('heading', { name: 'Financeiro', level: 1 });
@@ -202,6 +205,9 @@ describe('AMBIENTE-UI-001: atalho para Licenças e automações conforme a permi
 describe('AMBIENTE-UI-001: ações e lista', () => {
   it('"Criar automação" abre a página de criação', async () => {
     await open();
+    // "Criar automação" só aparece depois das permissões efetivas (me/permissions e, em seguida, as por ambiente), que podem
+    // chegar depois da lista: espera o botão, sem tempo fixo nem prazo maior.
+    await screen.findByRole('button', { name: 'Criar automação' });
     fireEvent.click(screen.getByRole('button', { name: 'Criar automação' }));
     await waitFor(() => expect(location()).toBe(`/o/${ORG}/workspaces/${WS}/nova-automacao`));
   });
